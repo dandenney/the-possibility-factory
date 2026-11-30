@@ -38,4 +38,5 @@ best match found: it's labeled Semi-Private at 6,684 yards, but has full-round R
   real OSRM drive times and warnings when a day or the trip runs over.
 - Pick for me: fills days × rounds with the best total score that fits, trading 2 points per hour of driving, and
   says why the next-best courses were left out.
-- Not in v0.1: prices, real GolfNow availability, ratings, affiliate links, OpenGolf ID sign-in.
+- Worth-a-look extras on each row (not scored): mapped water features and bunkers, star rating where OpenGolfAPI has one (rare), best months from climate normals, and a Photos search link.
+- Not in v0.1: prices, real GolfNow availability, reliable ratings, course descriptions, affiliate links, OpenGolf ID sign-in.

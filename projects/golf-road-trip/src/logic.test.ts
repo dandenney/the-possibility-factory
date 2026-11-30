@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isExcludedType, isPar3Course, typeLabel } from "./courses.ts";
+import { extrasText, monthMask, monthsText } from "./extras.ts";
 import { estHours, isReachable, reach } from "./geo.ts";
 import { autoPlan, layoutDays, orderStops, whyNot, type Stop } from "./plan.ts";
 import { beginnerScore } from "./score.ts";
@@ -106,5 +107,22 @@ describe("planner", () => {
     expect(plan.map((s) => s.id)).not.toContain("far");
     const [why] = whyNot(STPETE, MARTINSVILLE, plan, rules, [pool[4]!]);
     expect(why!.swap).toBeNull();
+  });
+});
+
+describe("course extras", () => {
+  it("names month runs, including ones that wrap the new year", () => {
+    expect(monthsText(monthMask([4, 5, 6, 7, 8, 9, 10]))).toBe("Apr–Oct");
+    expect(monthsText(monthMask([11, 12, 1, 2]))).toBe("Nov–Feb");
+    expect(monthsText(monthMask([3, 4, 9, 10]))).toBe("Mar–Apr, Sep–Oct");
+    expect(monthsText(monthMask([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]))).toBe("Year-round");
+  });
+
+  it("keeps unmapped courses quiet instead of claiming no water", () => {
+    expect(extrasText({ water: 4, bunkers: 20, rating: null, reviews: null, bestMonths: 0xfff })).toBe(
+      "4 water features mapped · 20 bunkers · Good year-round",
+    );
+    expect(extrasText({ water: null, bunkers: null, rating: 3.9, reviews: 295, bestMonths: null })).toBe("★ 3.9 (295 reviews)");
+    expect(extrasText({ water: null, bunkers: null, rating: null, reviews: null, bestMonths: null })).toBeNull();
   });
 });

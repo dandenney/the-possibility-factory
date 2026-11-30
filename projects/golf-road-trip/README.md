@@ -17,4 +17,5 @@ pnpm dev
 pnpm check            # typecheck, tests, build
 pnpm data:courses     # rebuild public/data/courses.json from the OpenGolfAPI bulk file
 pnpm data:tees        # pre-fetch tees for the seed trips (resumable; OPENGOLFAPI_KEY raises the 500/day limit)
+pnpm data:extras      # pre-fetch water/bunker counts, ratings and best months for courses in tees.json (resumable)
 ```

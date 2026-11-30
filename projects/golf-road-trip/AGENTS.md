@@ -11,7 +11,8 @@ Static Vite + TypeScript, no framework. Self-contained: own `package.json`, lock
 - `src/plan.ts`: ordering stops, packing them into days, the "Pick for me" beam search and "why not" swaps.
 - `src/api.ts`: Nominatim geocoding, OSRM routes, OpenGolfAPI tee lookups, all cached in localStorage.
 - `src/main.ts` / `src/map.ts`: UI and Leaflet map.
-- `public/data/courses.json` (from `pnpm data:courses`) and `public/data/tees.json` (from `pnpm data:tees`) are committed.
+- `public/data/courses.json` (from `pnpm data:courses`) `public/data/tees.json` (from `pnpm data:tees`) and `public/data/extras.json` (from `pnpm data:extras`) are committed.
+- Extras are for judgment only and never feed the score. Water and bunker counts come from OpenStreetMap mapping, so an unmapped course shows nothing rather than "no water".
 
 ## Rules
 

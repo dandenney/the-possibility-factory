@@ -504,9 +504,14 @@ summary {
 }
 
 .course details,
+.extras,
 .links {
   margin: 8px 0 0 56px;
   font-size: 0.875rem;
+}
+
+.extras {
+  color: var(--dim);
 }
 
 .breakdown {
@@ -562,6 +567,7 @@ summary {
 @media (max-width: 520px) {
   .facts,
   .course details,
+  .extras,
   .links {
     margin-left: 0;
   }

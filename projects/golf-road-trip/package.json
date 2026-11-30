@@ -17,7 +17,8 @@
     "test": "vitest run",
     "check": "pnpm typecheck && pnpm test && pnpm build",
     "data:courses": "node scripts/build-courses.ts",
-    "data:tees": "node scripts/fetch-tees.ts"
+    "data:tees": "node scripts/fetch-tees.ts",
+    "data:extras": "node scripts/fetch-extras.ts"
   },
   "dependencies": {
     "leaflet": "^1.9.4"

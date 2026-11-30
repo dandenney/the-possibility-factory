@@ -61,3 +61,7 @@ export function isPar3Course(c: Pick<Course, "holes" | "par">): boolean {
 export function golfNowUrl(c: Pick<Course, "name" | "state">): string {
   return `https://www.golfnow.com/tee-times?q=${encodeURIComponent(`${c.name} ${c.state}`).replace(/%20/g, "+")}`;
 }
+
+export function photosUrl(c: Pick<Course, "name" | "city" | "state">): string {
+  return `https://www.google.com/search?tbm=isch&q=${encodeURIComponent([c.name, c.city, c.state].filter(Boolean).join(" "))}`;
+}

@@ -1,7 +1,8 @@
 import "leaflet/dist/leaflet.css";
 import "./style.css";
 import { drivingRoute, fetchTees, geocode, RateLimited, type Place, type Route } from "./api.ts";
-import { fromRow, golfNowUrl, isPar3Course, typeLabel, type Course, type CourseFile } from "./courses.ts";
+import { extrasText, unpackExtras, type PackedExtras } from "./extras.ts";
+import { fromRow, golfNowUrl, isPar3Course, photosUrl, typeLabel, type Course, type CourseFile } from "./courses.ts";
 import { isReachable, reach, type Reach } from "./geo.ts";
 import { TripMap } from "./map.ts";
 import { autoPlan, layoutDays, orderStops, whyNot, type Layout, type Stop, type TripRules, type WhyNot } from "./plan.ts";
@@ -45,6 +46,7 @@ const TEE_BATCH = 30;
 
 let courses: Course[] = [];
 const teeStore = new Map<string, Tee[]>();
+const extrasStore = new Map<string, string>();
 let trip: Trip | null = null;
 let candidates: Candidate[] = [];
 let planIds: string[] = [];
@@ -122,12 +124,19 @@ function saveUrl() {
 }
 
 async function loadData() {
-  const [c, t] = await Promise.all([
+  const [c, t, x] = await Promise.all([
     fetch("/data/courses.json").then((r) => r.json() as Promise<CourseFile>),
     fetch("/data/tees.json").then((r): Promise<Record<string, PackedTee[]>> => (r.ok ? r.json() : Promise.resolve({}))),
+    fetch("/data/extras.json")
+      .then((r): Promise<Record<string, PackedExtras>> => (r.ok ? r.json() : Promise.resolve({})))
+      .catch(() => ({})),
   ]);
   courses = c.rows.map(fromRow);
   for (const [id, packed] of Object.entries(t)) teeStore.set(id, packed.map(unpackTee));
+  for (const [id, packed] of Object.entries(x)) {
+    const text = extrasText(unpackExtras(packed));
+    if (text) extrasStore.set(id, text);
+  }
 }
 
 function scoreFor(c: Course, tees: Tee[] | undefined) {
@@ -312,7 +321,8 @@ function courseRow(c: Candidate): string {
       <button type="button" class="toggle ${planned ? "ghost" : "primary"} small" data-toggle="${course.id}" aria-pressed="${planned}">${planned ? "Remove" : "Add"}</button>
     </div>
     ${facts}
-    <p class="links"><a href="${golfNowUrl(course)}" target="_blank" rel="noopener">Tee times on GolfNow</a>${course.website ? ` · <a href="${esc(course.website)}" target="_blank" rel="noopener">Course site</a>` : ""} · <button type="button" class="link" data-focus="${course.id}">Show on map</button></p>
+    ${extrasStore.has(course.id) ? `<p class="extras">${esc(extrasStore.get(course.id)!)}</p>` : ""}
+    <p class="links"><a href="${golfNowUrl(course)}" target="_blank" rel="noopener">Tee times on GolfNow</a>${course.website ? ` · <a href="${esc(course.website)}" target="_blank" rel="noopener">Course site</a>` : ""} · <a href="${photosUrl(course)}" target="_blank" rel="noopener">Photos</a> · <button type="button" class="link" data-focus="${course.id}">Show on map</button></p>
   </li>`;
 }
 
