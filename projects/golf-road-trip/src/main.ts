@@ -219,6 +219,20 @@ async function loadTees(count = TEE_BATCH) {
   render();
 }
 
+async function lookupOne(id: string, button: HTMLElement) {
+  const c = byId(id);
+  if (!c) return;
+  button.textContent = "Looking up…";
+  try {
+    c.tees = await fetchTees(id);
+    teeStore.set(id, c.tees);
+    c.score = scoreFor(c.course, c.tees);
+    render();
+  } catch (err) {
+    button.textContent = err instanceof RateLimited ? "Lookup limit reached, try later" : "Lookup failed, try again";
+  }
+}
+
 function renderTeeStatus() {
   const missing = candidates.filter((c) => c.tees === undefined).length;
   const scored = candidates.filter((c) => c.score).length;
@@ -287,7 +301,7 @@ function courseRow(c: Candidate): string {
           ${c.tees!.map((t) => `<tr><td>${esc(t.name)}</td><td>${fmt(t.yards)}</td><td>${teeSlope(t) == null ? "–" : slopeText(t).replace("slope ", "")}</td></tr>`).join("")}
         </tbody></table>
       </details>`
-    : `<dl class="facts"><div><dt>Tees</dt><dd><span>${c.tees ? "OpenGolfAPI has no tee data" : "Not looked up yet"}</span></dd></div><div><dt>Driving</dt><dd>${driveText(c)}</dd></div></dl>`;
+    : `<dl class="facts"><div><dt>Tees</dt><dd><span>${c.tees ? "OpenGolfAPI has no tee data" : `Not looked up yet · <button type="button" class="link" data-lookup="${course.id}">Look up tees</button>`}</span></dd></div><div><dt>Driving</dt><dd>${driveText(c)}</dd></div></dl>`;
   return `<li class="course${planned ? " planned" : ""}" data-id="${course.id}">
     <div class="row-head">
       <span class="score${score ? "" : " none"}" title="Beginner score out of 100">${score ? score.total : "–"}</span>
@@ -458,9 +472,10 @@ document.querySelectorAll<HTMLButtonElement>("[data-preset]").forEach((b) =>
   }),
 );
 document.addEventListener("click", (e) => {
-  const t = (e.target as HTMLElement).closest<HTMLElement>("[data-toggle], [data-focus]");
+  const t = (e.target as HTMLElement).closest<HTMLElement>("[data-toggle], [data-focus], [data-lookup]");
   if (!t) return;
-  if (t.dataset.toggle) togglePlan(t.dataset.toggle);
+  if (t.dataset.lookup) void lookupOne(t.dataset.lookup, t);
+  else if (t.dataset.toggle) togglePlan(t.dataset.toggle);
   else if (t.dataset.focus) {
     const c = byId(t.dataset.focus);
     if (c) {
