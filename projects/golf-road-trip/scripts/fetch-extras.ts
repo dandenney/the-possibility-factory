@@ -26,13 +26,23 @@ if (process.env.OPENGOLFAPI_KEY) headers["X-API-Key"] = process.env.OPENGOLFAPI_
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 class DailyLimit extends Error {}
 
+async function send(path: string, tries = 3): Promise<Response> {
+  try {
+    return await fetch(`${API}${path}`, { headers });
+  } catch (err) {
+    if (tries <= 1) throw err;
+    await sleep(10_000);
+    return send(path, tries - 1);
+  }
+}
+
 async function get<T>(path: string): Promise<T | null> {
   await sleep(1_000);
-  let res = await fetch(`${API}${path}`, { headers });
+  let res = await send(path);
   for (let tries = 0; res.status === 429 && res.headers.get("x-ratelimit-remaining") !== "0" && tries < 5; tries++) {
     console.log(`Burst limit on ${path}, waiting 30s.`);
     await sleep(30_000);
-    res = await fetch(`${API}${path}`, { headers });
+    res = await send(path);
   }
   if (res.status === 429 || res.status === 402) throw new DailyLimit(`HTTP ${res.status}, resets ${res.headers.get("x-ratelimit-reset")}`);
   if (!res.ok) return null;
