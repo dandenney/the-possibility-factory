@@ -33,7 +33,8 @@ export class TripMap {
         .bindTooltip(label)
         .addTo(this.route);
     }
-    this.map.fitBounds(L.latLngBounds(line).pad(0.15));
+    this.map.invalidateSize();
+    this.map.fitBounds(L.latLngBounds(line).pad(0.1));
   }
 
   setCourses(courses: MapCourse[], planLine: Point[]) {
