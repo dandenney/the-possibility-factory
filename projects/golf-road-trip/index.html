@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#f6f5f2" />
+    <meta name="color-scheme" content="light" />
+    <title>Golf Road Trip: beginner-friendly courses between here and there</title>
+    <meta name="description" content="Put in a start, an end, your days and driving hours. See every bookable course you can reach, judged on its shortest tees and slope, then plan the days yourself or let it pick." />
+    <meta property="og:title" content="Golf Road Trip" />
+    <meta property="og:description" content="Every bookable course you can reach between here and there, judged on its shortest tees and slope. Plan the days yourself or let it pick." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://golf-road-trip.netlify.app/" />
+    <meta property="og:image" content="https://golf-road-trip.netlify.app/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <header class="top">
+      <h1><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21V3l10 4-10 4" /><ellipse cx="12" cy="21" rx="8" ry="1.6" /></svg>Golf Road Trip</h1>
+      <p class="lede">Every bookable course you can reach between here and there, judged on its shortest tees and slope.</p>
+    </header>
+
+    <form id="trip" class="trip" autocomplete="off">
+      <div class="field wide">
+        <label for="from">Start</label>
+        <input id="from" name="from" required value="St. Petersburg, FL" />
+      </div>
+      <div class="field wide">
+        <label for="to">End</label>
+        <input id="to" name="to" required value="Martinsville, VA" />
+        <label class="check"><input type="checkbox" id="roundtrip" name="roundtrip" /> Back to start</label>
+      </div>
+      <div class="field">
+        <label for="days">Golf days</label>
+        <input id="days" name="days" type="number" inputmode="numeric" min="1" max="14" value="4" required />
+      </div>
+      <div class="field">
+        <label for="rounds">Rounds a day</label>
+        <input id="rounds" name="rounds" type="number" inputmode="numeric" min="1" max="3" value="1" required />
+      </div>
+      <div class="field">
+        <label for="hours">Driving hours a day</label>
+        <input id="hours" name="hours" type="number" inputmode="decimal" min="1" max="14" step="0.5" value="5" required />
+      </div>
+      <div class="actions">
+        <button type="submit" class="primary">Find courses</button>
+        <span class="presets">Try <button type="button" class="link" data-preset="stpete">St. Pete → Martinsville</button> or <button type="button" class="link" data-preset="nashville">a Nashville long weekend</button></span>
+      </div>
+    </form>
+
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+
+    <main class="layout">
+      <div class="side">
+      <div class="map-wrap"><div id="map" class="map" aria-label="Map of reachable courses"></div></div>
+
+      <section id="plan" class="plan" aria-labelledby="plan-title">
+        <div class="plan-head">
+          <h2 id="plan-title">Your plan</h2>
+          <div class="plan-tools">
+            <button type="button" id="auto" class="primary small">Pick for me</button>
+            <button type="button" id="clear" class="ghost small">Clear</button>
+          </div>
+        </div>
+        <div id="plan-body"></div>
+      </section>
+      </div>
+
+      <section class="courses" aria-labelledby="courses-title">
+        <div class="courses-head">
+          <h2 id="courses-title">Courses you can reach</h2>
+          <div class="tools">
+            <label>Sort
+              <select id="sort">
+                <option value="score">Beginner score</option>
+                <option value="yards">Shortest tee</option>
+                <option value="detour">Least driving</option>
+              </select>
+            </label>
+            <label class="check"><input type="checkbox" id="unscored" checked /> Show courses without tees</label>
+          </div>
+        </div>
+        <p id="tee-status" class="tee-status"></p>
+        <ol id="list" class="list"></ol>
+        <button type="button" id="more" class="ghost" hidden>Show more</button>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <p>Course and tee data: <a href="https://opengolfapi.org">OpenGolfAPI</a> (source=OpenGolf), © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>. Routing: <a href="https://project-osrm.org">OSRM</a>. Places: <a href="https://nominatim.org">Nominatim</a>.</p>
+      <p>Only courses labeled private or military are left out, so check that a course takes outside tee times. GolfNow links open a search, not a confirmed listing. Scores are about the shortest tees, not course quality.</p>
+    </footer>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
