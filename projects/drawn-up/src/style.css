@@ -96,7 +96,7 @@ main { max-width: 1040px; margin: 0 auto; padding: 0 1.25rem; }
 @media (prefers-reduced-motion: reduce) { .seg button { transition: none; } }
 .seg button { white-space: nowrap; }
 @media (min-width: 1200px) {
-  .diagram[data-view="both"] .mermaid img { max-height: 520px; }
+  .diagram[data-view="both"] .mermaid img { max-height: 400px; }
 }
 @media (max-width: 1000px) {
   .pane figcaption::after { content: " · swipe sideways"; color: var(--accent); }
