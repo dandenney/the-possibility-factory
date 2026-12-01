@@ -1,0 +1,7 @@
+stateDiagram-v2
+  [*] --> ToTry
+  ToTry --> ToTry : edit title, ingredients, notes
+  ToTry --> Tried : markTried(up | down)
+  Tried --> Tried : edit content
+  ToTry --> [*] : delete
+  Tried --> [*] : delete

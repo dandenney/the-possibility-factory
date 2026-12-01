@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#faf7f2" />
+    <title>Drawn Up: one repo, drawn with diagram-design vs Mermaid</title>
+    <meta name="description" content="Six diagrams of Side by Side, a household app, made with Cathryn Lavery's diagram-design skill and shown next to the default Mermaid an agent hands you." />
+    <meta property="og:title" content="Drawn Up" />
+    <meta property="og:description" content="One repo, six diagrams: diagram-design next to the Mermaid an agent hands you by default." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://drawn-up.netlify.app/" />
+    <meta property="og:image" content="https://drawn-up.netlify.app/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23faf7f2'/><rect x='5' y='9' width='10' height='7' rx='2' fill='none' stroke='%23282019' stroke-width='1.6'/><rect x='17' y='17' width='10' height='7' rx='2' fill='%23b64032'/><path d='M10 16v4.5h7' fill='none' stroke='%23282019' stroke-width='1.6'/></svg>" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Inter:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <a class="brand" href="./">Drawn Up</a>
+      <div class="seg" role="group" aria-label="Show every diagram as" data-scope="all"></div>
+    </header>
+
+    <main>
+      <section class="intro">
+        <p class="eyebrow">A Possibility Factory toy</p>
+        <h1>One repo, drawn twice.</h1>
+        <p class="lede">
+          Six diagrams of <a href="https://github.com/dandenney/side-by-side">Side by Side</a>, our two-person household app,
+          made with Cathryn Lavery's <a href="https://github.com/cathrynlavery/diagram-design">diagram-design</a> skill.
+          Each one sits next to the Mermaid an agent hands you by default, drawn from the same facts.
+        </p>
+      </section>
+
+      <div id="diagrams"></div>
+
+      <section class="how" id="how">
+        <h2>How these were made</h2>
+        <ol>
+          <li>Read Side by Side's <code>CONTEXT.md</code>, ADRs, Supabase migrations and git log for the facts. Every label in both versions comes from the repo.</li>
+          <li>Ran diagram-design's onboarding against Side by Side's <code>DESIGN.md</code>: warm paper, warm ink, and the section's own hue as the one accent.</li>
+          <li>Picked a diagram type per question, drew it, and passed the skill's <code>self_check.py</code> and <code>verify_geometry.py</code>.</li>
+          <li>Wrote the plain version as a Mermaid block and rendered it with mermaid-cli 11.12 on the default theme. No styling, no hand edits.</li>
+        </ol>
+        <ul class="swatches" aria-label="The skin">
+          <li style="--c: #faf7f2"><span></span>paper</li>
+          <li style="--c: #282019"><span></span>ink</li>
+          <li style="--c: #645850"><span></span>muted</li>
+          <li style="--c: #007492"><span></span>local</li>
+          <li style="--c: #b64032"><span></span>recipes</li>
+          <li style="--c: #4163b4"><span></span>golf</li>
+          <li style="--c: #9c6100"><span></span>upcoming</li>
+        </ul>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <p>diagram-design is MIT-licensed, by <a href="https://github.com/cathrynlavery">Cathryn Lavery</a>. Built in <a href="https://github.com/dandenney/the-possibility-factory/tree/main/projects/drawn-up">the Possibility Factory</a>.</p>
+    </footer>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

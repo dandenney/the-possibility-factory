@@ -1,0 +1,19 @@
+flowchart LR
+  Browser[Phone browser<br/>React 19 / Next.js 15]
+  subgraph Supabase
+    Auth[Auth]
+    DB[(Postgres<br/>RLS using true)]
+    Storage[Storage]
+  end
+  subgraph Next.js on Netlify
+    MW[middleware.ts]
+    API[API routes]
+  end
+  Browser -->|supabase-js| Auth
+  Browser -->|supabase-js| DB
+  Browser -->|supabase-js| Storage
+  Browser -->|every page| MW
+  Browser -->|fetch /api/*| API
+  API --> Places[Google Places]
+  API --> OMDb[OMDb]
+  API --> Web[Any web page]

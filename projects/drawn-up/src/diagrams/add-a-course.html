@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Adding a course from Google</title>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Inter:wght@400;600&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:  #faf7f2;
+      --color-ink:    #282019;
+      --color-muted:  #645850;
+      --color-accent: #4163b4;
+      --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
+      --font-mono:    'Geist Mono', ui-monospace, monospace;
+    }
+    body { font-family: Inter, system-ui, sans-serif; background: var(--color-paper); color: var(--color-ink); min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 3rem 2rem; }
+    .frame { max-width: 1200px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+    .eyebrow { font-family: var(--font-mono); font-size: 0.66rem; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--color-muted); margin-bottom: 0.5rem; }
+    h1 { font-family: var(--font-display); font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem); font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; margin-bottom: 1.5rem; }
+    svg { width: 100%; min-width: 960px; display: block; }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Sequence · Side by Side</p>
+    <h1>Adding a course from Google</h1>
+    <div class="diagram-container">
+      <svg viewBox="0 0 960 680" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="add-a-course-title add-a-course-desc">
+        <title id="add-a-course-title">Adding a course from Google</title>
+        <desc id="add-a-course-desc">You type a course name; the add course sheet asks /api/places, which appends 'golf course' and calls Google Places Text Search, then fetches Place Details for the one you pick, and the sheet inserts the course into Supabase.</desc>
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#645850"/></marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4163b4"/></marker>
+        </defs>
+        <rect width="100%" height="100%" fill="#faf7f2"/>
+        <path d="M96 96 V600" stroke="#d6d0c9" stroke-width="1" stroke-dasharray="2 4" fill="none"/><path d="M288 96 V600" stroke="#d6d0c9" stroke-width="1" stroke-dasharray="2 4" fill="none"/><path d="M480 96 V600" stroke="#d6d0c9" stroke-width="1" stroke-dasharray="2 4" fill="none"/><path d="M672 96 V600" stroke="#d6d0c9" stroke-width="1" stroke-dasharray="2 4" fill="none"/><path d="M864 96 V600" stroke="#d6d0c9" stroke-width="1" stroke-dasharray="2 4" fill="none"/><path d="M96 136 H284" fill="none" stroke="#645850" stroke-width="1.2" marker-end="url(#arrow)"/><path d="M288 176 H476" fill="none" stroke="#4163b4" stroke-width="1.4" marker-end="url(#arrow-accent)"/><path d="M480 216 H668" fill="none" stroke="#645850" stroke-width="1.2" marker-end="url(#arrow)"/><path d="M672 256 H484" fill="none" stroke="#645850" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#arrow)"/><path d="M480 296 H292" fill="none" stroke="#645850" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#arrow)"/><path d="M96 336 H284" fill="none" stroke="#645850" stroke-width="1.2" marker-end="url(#arrow)"/><path d="M288 376 H476" fill="none" stroke="#645850" stroke-width="1.2" marker-end="url(#arrow)"/><path d="M480 416 H668" fill="none" stroke="#645850" stroke-width="1.2" marker-end="url(#arrow)"/><path d="M672 456 H484" fill="none" stroke="#645850" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#arrow)"/><path d="M480 496 H292" fill="none" stroke="#645850" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#arrow)"/><path d="M288 536 H860" fill="none" stroke="#4163b4" stroke-width="1.4" marker-end="url(#arrow-accent)"/><path d="M864 576 H292" fill="none" stroke="#645850" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#arrow)"/><rect x="130" y="116" width="124" height="16" fill="#faf7f2"/><text x="192" y="128" font-family="'Geist Mono', ui-monospace, monospace" font-size="9" fill="#645850" text-anchor="middle">types “pebble beach”</text><rect x="322" y="156" width="124" height="16" fill="#faf7f2"/><text x="384" y="168" font-family="'Geist Mono', ui-monospace, monospace" font-size="9" fill="#4163b4" text-anchor="middle">?query=…+golf course</text><rect x="538" y="196" width="76" height="16" fill="#faf7f2"/><text x="576" y="208" font-family="'Geist Mono', ui-monospace, monospace" font-size="9" fill="#645850" text-anchor="middle">Text Search</text><rect x="552" y="236" width="48" height="16" fill="#faf7f2"/><text x="576" y="248" font-family="'Geist Mono', ui-monospace, monospace" font-size="9" fill="#645850" text-anchor="middle">places</text><rect x="350" y="276" width="68" height="16" fill="#faf7f2"/><text x="384" y="288" font-family="'Geist Mono', ui-monospace, monospace" font-size="9" fill="#645850" text-anchor="middle">candidates</text><rect x="160" y="316" width="64" height="16" fill="#faf7f2"/><text x="192" y="328" font-family="'Geist Mono', ui-monospace, monospace" font-size="9" fill="#645850" text-anchor="middle">picks one</text><rect x="350" y="356" width="68" height="16" fill="#faf7f2"/><text x="384" y="368" font-family="'Geist Mono', ui-monospace, monospace" font-size="9" fill="#645850" text-anchor="middle">?placeId=…</text><rect x="532" y="396" width="88" height="16" fill="#faf7f2"/><text x="576" y="408" font-family="'Geist Mono', ui-monospace, monospace" font-size="9" fill="#645850" text-anchor="middle">Place Details</text><rect x="504" y="436" width="144" height="16" fill="#faf7f2"/><text x="576" y="448" font-family="'Geist Mono', ui-monospace, monospace" font-size="9" fill="#645850" text-anchor="middle">address · phone · photo</text><rect x="358" y="476" width="52" height="16" fill="#faf7f2"/><text x="384" y="488" font-family="'Geist Mono', ui-monospace, monospace" font-size="9" fill="#645850" text-anchor="middle">details</text><rect x="516" y="516" width="120" height="16" fill="#faf7f2"/><text x="576" y="528" font-family="'Geist Mono', ui-monospace, monospace" font-size="9" fill="#4163b4" text-anchor="middle">insert into courses</text><rect x="542" y="556" width="68" height="16" fill="#faf7f2"/><text x="576" y="568" font-family="'Geist Mono', ui-monospace, monospace" font-size="9" fill="#645850" text-anchor="middle">Course row</text><rect x="16" y="48" width="160" height="48" rx="6" fill="#faf7f2" stroke="#282019" stroke-width="1"/><text x="96" y="70" font-family="Inter, system-ui, sans-serif" font-size="13" fill="#282019" font-weight="600" text-anchor="middle">You</text><text x="96" y="86" font-family="'Geist Mono', ui-monospace, monospace" font-size="9" fill="#645850" text-anchor="middle">on your phone</text><rect x="208" y="48" width="160" height="48" rx="6" fill="#faf7f2" stroke="#282019" stroke-width="1"/><text x="288" y="70" font-family="Inter, system-ui, sans-serif" font-size="13" fill="#282019" font-weight="600" text-anchor="middle">Add course sheet</text><text x="288" y="86" font-family="'Geist Mono', ui-monospace, monospace" font-size="9" fill="#645850" text-anchor="middle">AddCourseModal</text><rect x="400" y="48" width="160" height="48" rx="6" fill="#faf7f2" stroke="#282019" stroke-width="1"/><text x="480" y="70" font-family="Inter, system-ui, sans-serif" font-size="13" fill="#282019" font-weight="600" text-anchor="middle">/api/places</text><text x="480" y="86" font-family="'Geist Mono', ui-monospace, monospace" font-size="9" fill="#645850" text-anchor="middle">50 req/min per IP</text><rect x="592" y="48" width="160" height="48" rx="6" fill="#faf7f2" stroke="#645850" stroke-width="1" stroke-dasharray="4 3"/><text x="672" y="70" font-family="Inter, system-ui, sans-serif" font-size="13" fill="#282019" font-weight="600" text-anchor="middle">Google Places</text><text x="672" y="86" font-family="'Geist Mono', ui-monospace, monospace" font-size="9" fill="#645850" text-anchor="middle">external</text><rect x="784" y="48" width="160" height="48" rx="6" fill="#faf7f2" stroke="#282019" stroke-width="1"/><text x="864" y="70" font-family="Inter, system-ui, sans-serif" font-size="13" fill="#282019" font-weight="600" text-anchor="middle">Supabase</text><text x="864" y="86" font-family="'Geist Mono', ui-monospace, monospace" font-size="9" fill="#645850" text-anchor="middle">courses table</text><text x="96" y="636" font-family="'Instrument Serif', Georgia, serif" font-size="16" fill="#282019" text-anchor="start" font-style="italic">golfSearchQuery adds “golf course” unless you already said golf, links or cc.</text><text x="96" y="656" font-family="'Instrument Serif', Georgia, serif" font-size="16" fill="#282019" text-anchor="start" font-style="italic">One Google place can hold several Courses, so place_id is not unique.</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

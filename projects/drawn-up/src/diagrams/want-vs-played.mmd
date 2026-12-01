@@ -1,0 +1,7 @@
+flowchart TD
+  C[Course] --> W{wants_play?}
+  C --> P{rounds > 0?}
+  W -->|yes| WL[Want to Play]
+  P -->|yes| PL[Played]
+  WL --> B[Both: going back]
+  PL --> B

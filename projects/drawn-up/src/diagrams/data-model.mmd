@@ -1,0 +1,40 @@
+erDiagram
+  url_items ||--o{ item_tags : has
+  tags ||--o{ item_tags : has
+  courses ||--o{ rounds : has
+  url_items {
+    uuid id PK
+    text list_type
+    text title
+    text url
+    text place_id
+  }
+  item_tags {
+    uuid item_id FK
+    uuid tag_id FK
+  }
+  tags {
+    uuid id PK
+    text name
+    text list_type
+  }
+  recipes {
+    uuid id PK
+    text status
+    text rating
+    timestamptz tried_at
+    text_array tags
+  }
+  courses {
+    uuid id PK
+    text place_id
+    text name
+    bool wants_play
+  }
+  rounds {
+    uuid id PK
+    uuid course_id FK
+    date played_on
+    int score
+    text rating
+  }

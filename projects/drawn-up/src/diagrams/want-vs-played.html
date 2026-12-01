@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Want to Play and Played overlap</title>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Inter:wght@400;600&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:  #faf7f2;
+      --color-ink:    #282019;
+      --color-muted:  #645850;
+      --color-accent: #4163b4;
+      --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
+      --font-mono:    'Geist Mono', ui-monospace, monospace;
+    }
+    body { font-family: Inter, system-ui, sans-serif; background: var(--color-paper); color: var(--color-ink); min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 3rem 2rem; }
+    .frame { max-width: 1200px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+    .eyebrow { font-family: var(--font-mono); font-size: 0.66rem; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--color-muted); margin-bottom: 0.5rem; }
+    h1 { font-family: var(--font-display); font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem); font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; margin-bottom: 1.5rem; }
+    svg { width: 100%; min-width: 960px; display: block; }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Venn · Side by Side</p>
+    <h1>Want to Play and Played overlap</h1>
+    <div class="diagram-container">
+      <svg viewBox="0 0 960 520" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="want-vs-played-title want-vs-played-desc">
+        <title id="want-vs-played-title">Want to Play and Played overlap</title>
+        <desc id="want-vs-played-desc">Want to Play is a flag and Played is derived from rounds; they are independent, so a course can be wanted only, played only, both (going back), or neither.</desc>
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#645850"/></marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4163b4"/></marker>
+        </defs>
+        <rect width="100%" height="100%" fill="#faf7f2"/>
+        <circle cx="384" cy="272" r="176" fill="none" stroke="#282019" stroke-width="1.2"/><circle cx="576" cy="272" r="176" fill="none" stroke="#282019" stroke-width="1.2"/><path d="M480 124.5 A176 176 0 0 1 480 419.5 A176 176 0 0 1 480 124.5 Z" fill="#d4e4ff" stroke="#4163b4" stroke-width="1.4"/><text x="300" y="72" font-family="'Geist Mono', ui-monospace, monospace" font-size="10" fill="#282019" text-anchor="middle" letter-spacing="1.6">WANT TO PLAY</text><text x="300" y="88" font-family="'Geist Mono', ui-monospace, monospace" font-size="9" fill="#645850" text-anchor="middle">a flag you set</text><text x="660" y="72" font-family="'Geist Mono', ui-monospace, monospace" font-size="10" fill="#282019" text-anchor="middle" letter-spacing="1.6">PLAYED</text><text x="660" y="88" font-family="'Geist Mono', ui-monospace, monospace" font-size="9" fill="#645850" text-anchor="middle">derived: one round or more</text><text x="312" y="268" font-family="Inter, system-ui, sans-serif" font-size="14" fill="#282019" font-weight="600" text-anchor="middle">The wish list</text><text x="312" y="286" font-family="'Geist Mono', ui-monospace, monospace" font-size="9" fill="#645850" text-anchor="middle">not played yet</text><text x="480" y="268" font-family="Inter, system-ui, sans-serif" font-size="14" fill="#4163b4" font-weight="600" text-anchor="middle">Going back</text><text x="480" y="286" font-family="'Geist Mono', ui-monospace, monospace" font-size="9" fill="#4163b4" text-anchor="middle">played, still wanted</text><text x="648" y="268" font-family="Inter, system-ui, sans-serif" font-size="14" fill="#282019" font-weight="600" text-anchor="middle">Done with it</text><text x="648" y="286" font-family="'Geist Mono', ui-monospace, monospace" font-size="9" fill="#645850" text-anchor="middle">played, not again</text><text x="40" y="488" font-family="'Geist Mono', ui-monospace, monospace" font-size="9" fill="#645850">Outside both: not played, not wanted. Still a valid course.</text><text x="920" y="488" font-family="'Instrument Serif', Georgia, serif" font-size="16" fill="#282019" text-anchor="end" font-style="italic">The golf tabs overlap on purpose.</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

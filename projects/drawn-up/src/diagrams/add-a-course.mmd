@@ -1,0 +1,18 @@
+sequenceDiagram
+  actor You
+  participant Sheet as AddCourseModal
+  participant API as /api/places
+  participant Google as Google Places
+  participant DB as Supabase
+  You->>Sheet: types "pebble beach"
+  Sheet->>API: ?query=pebble beach golf course
+  API->>Google: Text Search
+  Google-->>API: places
+  API-->>Sheet: candidates
+  You->>Sheet: picks one
+  Sheet->>API: ?placeId=...
+  API->>Google: Place Details
+  Google-->>API: address, phone, photo
+  API-->>Sheet: details
+  Sheet->>DB: insert into courses
+  DB-->>Sheet: Course row
