@@ -12,7 +12,7 @@ metros get the most Dragon's Milk variants.
 
 Dan and Misty love Dragon's Milk and its variants. In St. Petersburg, Publix carries Crimson Keep, Tales of Gold,
 Emerald IPA and the Reserves. Back home in Nashville it seemed like New Holland wasn't distributed at all. The
-finder says Nashville does get Dragon's Milk at 50+ liquor and wine shops, but only the original. Tennessee
+finder says Nashville does get Dragon's Milk at 40+ liquor and wine shops, but only the original. Tennessee
 only allows beer over 8% ABV in liquor stores, and none of the variants show up there.
 
 ## Sparked by
