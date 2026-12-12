@@ -67,10 +67,11 @@ export function buildPrompt({
     return `[${s.id}] (${s.kind}, ${s.source}) ${s.title}${note}`;
   });
   return [
-    "You generate project ideas for Dan, a web engineer who builds side projects to explore new AI models,",
-    "developer tools, and fun pop-culture moments. Ideas should be small enough to prototype in a few days.",
+    "You generate project ideas for Dan, a web engineer who builds small, shippable web toys and personal tools",
+    "by applying new AI models, developer tools, and engineering releases to his rolling list of interests.",
+    "Ideas should be small enough to prototype in a few days.",
     "",
-    "## Dan's interests",
+    "## Dan's rolling interests",
     interests?.trim() || "(none recorded yet; favor AI, developer tooling, and playful web experiments)",
     "",
     "## Ideas already on the board (don't repeat these)",
@@ -80,8 +81,11 @@ export function buildPrompt({
     signalLines.join("\n"),
     "",
     `Propose up to ${count} ideas using the propose_ideas tool. Each must cite the signal ids it builds on.`,
-    "Combining a new model or tool with a cultural moment is encouraged. Skip signals that are tragedies,",
-    "partisan politics, or otherwise poor material, and propose fewer ideas rather than weak ones.",
+    "Pair each fresh engineering or AI release with a concrete item from Dan's rolling interests, spreading",
+    "ideas across different interests rather than clustering on one. Respect every boundary stated in his",
+    "interests (e.g., if he notes he is a consumer and not a practitioner, never pitch creator/practitioner tools).",
+    "In why_now, name both the signal and the interest it connects. Skip tragedies, partisan politics, and",
+    "generic dev-tool clones; propose fewer ideas rather than weak ones.",
   ].join("\n");
 }
 

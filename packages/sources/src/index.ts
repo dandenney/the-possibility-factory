@@ -1,7 +1,5 @@
 import type { NewSignal, SignalKind } from "@factory/core";
-import { blueskyTrendsCollector } from "./collectors/bluesky-trends.ts";
 import { githubReleasesCollector } from "./collectors/github-releases.ts";
-import { googleTrendsCollector } from "./collectors/google-trends.ts";
 import { openRouterCollector } from "./collectors/openrouter.ts";
 import { rssCollector } from "./collectors/rss.ts";
 
@@ -42,8 +40,6 @@ export const collectors: Collector[] = [
   rssCollector({ id: "rss:hn-frontpage", kind: "tooling_release", url: "https://hnrss.org/frontpage?points=200" }),
   rssCollector({ id: "rss:hn-show", kind: "tooling_release", url: "https://hnrss.org/show?points=100" }),
   rssCollector({ id: "rss:simonwillison", kind: "tooling_release", url: "https://simonwillison.net/atom/everything/" }),
-  blueskyTrendsCollector(),
-  googleTrendsCollector(),
 ];
 
 export function toSignal(collector: Collector, item: CollectedSignal): NewSignal {

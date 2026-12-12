@@ -20,15 +20,16 @@ describe("parseProposals", () => {
 });
 
 describe("buildPrompt", () => {
-  it("includes signal ids, interests, and existing ideas", () => {
+  it("includes signal ids, rolling interests, and existing ideas", () => {
     const prompt = buildPrompt({
-      signals: [{ id: 7, kind: "culture", title: "GTA VI trailer", note: "Nov 19", source: "bluesky-trends" }],
-      interests: "Golf, Astro",
+      signals: [{ id: 7, kind: "tooling_release", title: "Vite 7.2", note: "New CSS pipeline", source: "github-releases" }],
+      interests: "Golf, cooking recipes",
       recentIdeas: [{ title: "Existing idea" }],
       count: 3,
     });
-    expect(prompt).toContain("[7] (culture, bluesky-trends) GTA VI trailer — Nov 19");
-    expect(prompt).toContain("Golf, Astro");
+    expect(prompt).toContain("[7] (tooling_release, github-releases) Vite 7.2 — New CSS pipeline");
+    expect(prompt).toContain("## Dan's rolling interests");
+    expect(prompt).toContain("Golf, cooking recipes");
     expect(prompt).toContain("- Existing idea");
     expect(prompt).toContain("up to 3 ideas");
   });
