@@ -28,7 +28,7 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 a {
@@ -113,10 +113,11 @@ a {
 .map-wrap {
   position: sticky;
   top: 0;
-  height: calc(100vh - 90px);
+  height: 100dvh;
   display: flex;
   flex-direction: column;
   border-right: 1px solid var(--rule);
+  align-self: start;
 }
 
 .map {
@@ -306,14 +307,14 @@ button.link {
   border: 1px solid var(--rule);
   background: var(--paper);
   color: var(--ink-soft);
-  padding: 0.3rem 0.6rem;
+  padding: 0.28rem 0.52rem;
   border-radius: 999px;
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 600;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.28rem;
 }
 
 .cat-pill[aria-pressed="true"] {
@@ -503,27 +504,57 @@ button.link {
   margin: 0.35rem 0;
 }
 
+.popup-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  max-height: 240px;
+  overflow-y: auto;
+  min-width: 220px;
+}
+
+.popup-item + .popup-item {
+  padding-top: 0.55rem;
+  border-top: 1px solid #e3ddd0;
+}
+
 .popup-title {
   font-weight: 700;
-  font-size: 0.92rem;
-  margin-bottom: 0.2rem;
+  font-size: 0.88rem;
+  margin-bottom: 0.15rem;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
 }
 
 .popup-meta {
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   color: #4e5952;
-  margin-bottom: 0.45rem;
+  margin-bottom: 0.35rem;
+  line-height: 1.35;
 }
 
 .popup-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  gap: 0.55rem;
 }
 
 .popup-links a {
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 600;
+}
+
+.pin-cluster {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 2px solid #fbf8f1;
+  color: #fff;
+  font-weight: 700;
+  font-size: 11px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
 }
 
 @media (max-width: 900px) {
