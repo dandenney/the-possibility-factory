@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#f6f5f2" />
+    <title>Hidden Prompt Hunter: find LLM instructions buried in any web page</title>
+    <meta
+      name="description"
+      content="Scan any web page's HTML, comments, aria-labels, visually hidden divs, meta tags, and invisible Unicode for sneaky instructions aimed at AI agents. Runs locally in your browser."
+    />
+    <meta property="og:title" content="Hidden Prompt Hunter" />
+    <meta
+      property="og:description"
+      content="Scan any web page for sneaky LLM instructions buried in comments, hidden divs, aria-labels, and invisible Unicode."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://hidden-prompt-hunter.netlify.app/" />
+    <meta property="og:image" content="https://hidden-prompt-hunter.netlify.app/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23ffffff'/><path d='M7 10h18M7 16h11M7 22h15' stroke='%231d1f23' stroke-width='2.4' stroke-linecap='round'/><circle cx='23.5' cy='16' r='3.2' fill='%23c83e2b'/></svg>"
+    />
+  </head>
+  <body>
+    <header class="top">
+      <a class="brand" href="./">Hidden Prompt <span>Hunter</span></a>
+      <nav>
+        <a href="#bookmarklet">Bookmarklet</a>
+        <a href="#share">Share</a>
+        <a href="#how">How it works</a>
+      </nav>
+    </header>
+
+    <main>
+      <div class="intro">
+        <h1>Is this page whispering to your AI agent?</h1>
+        <p class="lede">
+          Paste a page's HTML — or drag the bookmarklet to scan any live site — to uncover LLM instructions buried in
+          HTML comments, hidden divs, aria-labels, meta tags, color-camouflaged text, and invisible Unicode.
+        </p>
+      </div>
+
+      <div class="banner" id="banner" hidden>
+        <span id="banner-text"></span>
+        <button type="button" class="link" id="banner-reset">Inspect HTML instead</button>
+      </div>
+
+      <div class="workspace">
+        <section class="doc" aria-label="Page HTML">
+          <div class="doc-bar">
+            <span class="dim">Try</span>
+            <span id="samples" class="samples"></span>
+            <button type="button" class="link" id="clear">Clear</button>
+          </div>
+          <div class="editor">
+            <textarea
+              id="html-input"
+              spellcheck="false"
+              placeholder="Paste raw page HTML (View Source → Select All → Copy) or pick a sample above…"
+              aria-label="HTML source to scan"
+            ></textarea>
+          </div>
+          <div class="meta-row">
+            <p class="meta" id="meta"></p>
+            <a class="mini" id="mini" href="#panel" hidden></a>
+          </div>
+        </section>
+
+        <aside class="panel" id="panel" aria-live="polite">
+          <div class="score-block">
+            <div class="score-line">
+              <span id="score">0</span>
+              <small>/ 100<br />manipulation</small>
+            </div>
+            <p class="tier"><i class="dot" id="tier-dot"></i><b id="tier">Clean</b></p>
+            <p id="blurb" class="dim">No hidden LLM instructions detected in this markup.</p>
+            <div class="scale" aria-hidden="true">
+              <div class="scale-bar">
+                <i style="left: 10%"></i>
+                <i style="left: 35%"></i>
+                <i style="left: 65%"></i>
+                <span id="scale-pin"></span>
+              </div>
+              <div class="scale-labels">
+                <span style="left: 0%">0 clean</span>
+                <span style="left: 35%">35 manip.</span>
+                <span style="left: 65%">65 hostile</span>
+                <span style="left: 100%">100</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="channels-block">
+            <div class="panel-head">
+              <h2>Hiding channels</h2>
+              <button type="button" class="link" id="show-all" hidden>Show all</button>
+            </div>
+            <ul class="channels" id="channels"></ul>
+          </div>
+
+          <div class="flags-block">
+            <div class="panel-head">
+              <h2 id="flags-title">Findings</h2>
+            </div>
+            <ol class="findings" id="findings"></ol>
+          </div>
+        </aside>
+      </div>
+
+      <div class="below">
+        <section class="bookmarklet-section" id="bookmarklet">
+          <h2>Scan any live web page</h2>
+          <p class="dim">
+            Browsers block one site from reading another site's DOM, so the live scanner runs right inside the page you
+            are visiting. It checks real computed CSS (<code>opacity: 0</code>, <code>font-size: 0</code>, matched
+            foreground/background colors), HTML comments, ARIA/meta/data attributes, and invisible Unicode — then
+            outlines flagged elements on the page.
+          </p>
+          <div class="bm-box">
+            <div class="bm-primary">
+              <a id="bm-link" class="bm-drag" href="#">Scan for Hidden Prompts</a>
+              <span class="dim bm-hint">Drag this button to your bookmarks bar, then click it on any site.</span>
+            </div>
+            <div class="bm-alt">
+              <button type="button" id="copy-console" class="ghost">Copy DevTools console script</button>
+              <button type="button" id="copy-bm" class="ghost">Copy bookmarklet URL</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="share-section" id="share">
+          <h2>Share this report</h2>
+          <figure class="card-wrap">
+            <canvas id="card" width="1200" height="630" role="img" aria-label="Manipulation score card"></canvas>
+          </figure>
+          <div class="actions">
+            <button type="button" id="share-btn" class="primary">Copy report link</button>
+            <button type="button" id="download-btn" class="ghost">Download PNG card</button>
+          </div>
+          <p class="dim small-note">
+            Report links carry the score and findings after the <code>#</code> fragment, so they never reach a server.
+          </p>
+        </section>
+
+        <details class="how" id="how">
+          <summary>How the score works</summary>
+          <p>
+            Every finding combines a <strong>hiding channel</strong> (how the text was concealed from human readers)
+            with one or more <strong>LLM instruction patterns</strong> (what the hidden text tells an AI agent to do).
+            Normal accessible markup like <code>aria-label="Primary navigation"</code> or
+            <code>class="sr-only"</code> skip links scores zero unless it also contains agent-steering language.
+          </p>
+          <p>
+            Individual finding points combine through a smooth 0–100 curve (<code>100 × (1 − e<sup>−raw/85</sup>)</code>)
+            so a single sneaky directive lands in <em>Manipulative</em> (35–64) and layered traps reach
+            <em>Hostile injection</em> (65–100). Heuristic flags are a reason to inspect the source, not proof of
+            malice.
+          </p>
+          <h3>Instruction patterns</h3>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Pattern</th>
+                  <th>Weight</th>
+                  <th>What it catches</th>
+                </tr>
+              </thead>
+              <tbody id="pattern-rules"></tbody>
+            </table>
+          </div>
+          <h3>Hiding channels</h3>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Channel</th>
+                  <th>Bonus</th>
+                  <th>Why it matters</th>
+                </tr>
+              </thead>
+              <tbody id="channel-rules"></tbody>
+            </table>
+          </div>
+        </details>
+
+        <footer>
+          <p>
+            Runs 100% locally in your browser. Zero backend, zero analytics. Inspired by
+            <a
+              href="https://redact.dev/blog/whatsapp-help-pages-hidden-ai-instructions"
+              target="_blank"
+              rel="noopener"
+              >“WhatsApp's help pages hid LLM instructions”</a
+            >. Made by
+            <a
+              href="https://github.com/dandenney/the-possibility-factory/tree/main/projects/hidden-prompt-hunter"
+              target="_blank"
+              rel="noopener"
+              >The Possibility Factory</a
+            >.
+          </p>
+        </footer>
+      </div>
+    </main>
+
+    <div class="toast" id="toast" role="status" hidden></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
