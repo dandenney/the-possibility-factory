@@ -86,7 +86,7 @@ export function drawScoreCard(canvas: HTMLCanvasElement, report: ScanReport): vo
 
   ctx.fillStyle = "#646873";
   ctx.font = "400 20px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
-  const blurbLines = wrapLines(ctx, report.tier.blurb, 430, 2);
+  const blurbLines = wrapLines(ctx, report.tier.blurb, 460, 3);
   blurbLines.forEach((l, i) => ctx.fillText(l, 92, 360 + i * 28));
 
   // Channel summary chips (bottom-left)
@@ -137,8 +137,11 @@ export function drawScoreCard(canvas: HTMLCanvasElement, report: ScanReport): vo
 
     ctx.fillStyle = "#646873";
     ctx.font = "500 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
-    const extra = report.findings.length > 1 ? ` + ${report.findings.length - 1} more hidden finding${report.findings.length === 2 ? "" : "s"}` : "";
-    ctx.fillText(`${report.findings.length} finding${report.findings.length === 1 ? "" : "s"} total${extra}`, 616, 456);
+    const summary =
+      report.findings.length > 1
+        ? `+ ${report.findings.length - 1} more hidden finding${report.findings.length === 2 ? "" : "s"} (${report.findings.length} total)`
+        : "1 hidden finding total";
+    ctx.fillText(summary, 616, 456);
   } else {
     ctx.fillStyle = "#1d1f23";
     ctx.font = "600 24px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
