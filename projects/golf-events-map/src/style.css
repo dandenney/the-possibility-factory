@@ -533,10 +533,14 @@ button.link {
 
   .map-wrap {
     position: relative;
-    height: 44vh;
-    min-height: 300px;
+    height: auto;
     border-right: none;
     border-bottom: 1px solid var(--rule);
+  }
+
+  .map {
+    height: 300px;
+    min-height: 260px;
   }
 
   .side {
