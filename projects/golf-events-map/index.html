@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#f5f1e8" />
+    <meta name="color-scheme" content="light" />
+    <title>Golf Events Map: Drivable Regional Golf &amp; PGA Events</title>
+    <meta
+      name="description"
+      content="Drivable golf events around Nashville (or any city): PGA Playing Ability Tests, coaching and associate workshops, regional PGA shows, and pro tour stops, with one-tap import to Side by Side."
+    />
+    <meta property="og:title" content="Golf Events Map" />
+    <meta
+      property="og:description"
+      content="Drivable regional golf events around Nashville — PGA Playing Ability Tests, coaching workshops, regional shows, and pro tour stops."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://golf-events-map.netlify.app/" />
+    <meta property="og:image" content="https://golf-events-map.netlify.app/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="top-row">
+        <div>
+          <h1>
+            <svg class="mark" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M7 21V3" />
+              <path class="flag" d="M7 4l11 4.2L7 12.5z" />
+              <path class="cup" d="M3 21h12" />
+            </svg>
+            Golf Events Map
+          </h1>
+          <p class="lede">
+            Drivable PATs, PGA coaching &amp; associate workshops, regional shows, and pro tour stops.
+          </p>
+        </div>
+        <a class="feed-link" href="/data/events.json" target="_blank" rel="noopener">JSON feed</a>
+      </div>
+    </header>
+
+    <main class="layout">
+      <div class="map-wrap">
+        <div id="map" class="map" role="region" aria-label="Map of regional golf events"></div>
+        <div class="map-key" aria-hidden="true">
+          <span><i class="dot dot-pat"></i>PAT</span>
+          <span><i class="dot dot-education"></i>PGA Education</span>
+          <span><i class="dot dot-section"></i>Section &amp; Shows</span>
+          <span><i class="dot dot-tour"></i>Pro Tour</span>
+        </div>
+      </div>
+
+      <aside class="side">
+        <section class="controls" aria-label="Filter events">
+          <form id="origin-form" class="origin-form" autocomplete="off">
+            <label for="place">Driving from</label>
+            <div class="origin-row">
+              <input id="place" name="place" placeholder="City or ZIP" value="Nashville, TN" />
+              <button type="submit" class="primary">Go</button>
+            </div>
+            <div class="origin-tools">
+              <button type="button" class="link" id="locate">Use my location</button>
+              <span class="presets">
+                or
+                <button type="button" class="link" data-preset="Nashville, TN" data-lat="36.1627" data-lng="-86.7816">Nashville</button>,
+                <button type="button" class="link" data-preset="Knoxville, TN" data-lat="35.9606" data-lng="-83.9207">Knoxville</button>,
+                <button type="button" class="link" data-preset="Louisville, KY" data-lat="38.2527" data-lng="-85.7585">Louisville</button>,
+                <button type="button" class="link" data-preset="Huntsville, AL" data-lat="34.7304" data-lng="-86.5861">Huntsville</button>
+              </span>
+            </div>
+          </form>
+
+          <div class="filter-bar">
+            <label class="drive-select">
+              Within
+              <select id="hours">
+                <option value="1.5">1.5 hrs</option>
+                <option value="2">2 hrs</option>
+                <option value="3" selected>3 hrs</option>
+                <option value="4">4 hrs</option>
+                <option value="6">6 hrs</option>
+              </select>
+            </label>
+            <label class="toggle">
+              <input type="checkbox" id="virtual" />
+              <span>Include online PGA seminars</span>
+            </label>
+          </div>
+
+          <div id="cats" class="cats" role="group" aria-label="Event category"></div>
+          <div class="status-row">
+            <p id="status" class="status" role="status" aria-live="polite"></p>
+            <button type="button" class="ghost small" id="share">Copy link</button>
+          </div>
+        </section>
+
+        <section id="events" class="events" aria-label="Upcoming events"></section>
+      </aside>
+    </main>
+
+    <footer class="foot">
+      <p id="source-line"></p>
+      <p>
+        Seasonal calendars to watch as 2027 dates drop:
+        <a href="https://tnpga.bluegolf.com/bluegolf/tnpga27/schedule/index.htm" target="_blank" rel="noopener">Tennessee PGA (BlueGolf)</a> ·
+        <a href="https://tennpga.com/pat-schedule/" target="_blank" rel="noopener">TennPGA PATs</a> ·
+        <a href="https://tngolf.org/play/tournaments-events" target="_blank" rel="noopener">Tennessee Golf Association</a> ·
+        <a href="https://events.pga.org/search" target="_blank" rel="noopener">PGA.org Directory</a>.
+      </p>
+      <p>
+        Drive times are straight-line interstate estimates; confirm travel and registration deadlines on the organizer's site.
+        Map tiles © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Geocoding: <a href="https://nominatim.org">Nominatim</a>.
+      </p>
+    </footer>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
