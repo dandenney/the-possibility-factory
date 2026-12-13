@@ -10,12 +10,15 @@ function esc(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
+function formatRoundScore(wrap: RoundWrapUp): string {
+  if (wrap.totalScore === null) return `Par ${wrap.totalPar} (unscored)`;
+  if (wrap.toPar === null) return `${wrap.totalScore} across ${wrap.scoredHoles} scored hole${wrap.scoredHoles === 1 ? "" : "s"}`;
+  return `${wrap.totalScore} (${formatToPar(wrap.toPar)}, par ${wrap.totalPar})`;
+}
+
 export function renderMarkdownReport(wrap: RoundWrapUp): string {
   const lines: string[] = [];
-  const scoreLine =
-    wrap.totalScore !== null
-      ? `${wrap.totalScore} (${formatToPar(wrap.toPar)}, par ${wrap.totalPar})`
-      : `Par ${wrap.totalPar} (unscored)`;
+  const scoreLine = formatRoundScore(wrap);
 
   lines.push(`# ${wrap.course} — ${wrap.date}`);
   lines.push("");
@@ -24,7 +27,7 @@ export function renderMarkdownReport(wrap: RoundWrapUp): string {
       `${wrap.holesPlayed} holes`,
       wrap.tees ? `${wrap.tees} tees` : null,
       scoreLine,
-      `${wrap.totalShots} full shots taped (${wrap.voiceCount} voice, ${wrap.videoCount} video)`,
+      `${wrap.totalShots} full shots logged (${wrap.noteCount} text, ${wrap.voiceCount} voice, ${wrap.videoCount} video)`,
       wrap.pureRate !== null ? `${wrap.pureRate}% pure` : null,
     ]
       .filter(Boolean)
@@ -84,14 +87,15 @@ export function renderMarkdownReport(wrap: RoundWrapUp): string {
     const blowupFlag = h.isBlowup ? " [Blow-up]" : "";
     lines.push(`### Hole ${h.hole} (Par ${h.par})${scorePart}${blowupFlag}`);
     if (h.shots.length === 0) {
-      lines.push("- No full shots taped.");
+      lines.push("- No full shots logged.");
     } else {
       for (const s of h.shots) {
         const meta = [
           s.club ? CLUB_SHORT[s.club] : null,
           s.yardage ? `${s.yardage}y` : null,
           s.miss ? MISS_LABEL[s.miss] : null,
-          s.kind === "video" ? `Video ${formatDuration(s.durationMs)}` : s.kind === "voice" ? `Voice ${formatDuration(s.durationMs)}` : "Note",
+          s.kind === "video" ? "Video" : s.kind === "voice" ? "Voice" : "Note",
+          s.durationMs ? formatDuration(s.durationMs) : null,
           s.mediaFile ? `[${s.mediaFile}](${s.mediaFile})` : null,
         ]
           .filter(Boolean)
@@ -113,8 +117,7 @@ export function renderMarkdownReport(wrap: RoundWrapUp): string {
 }
 
 export function renderHtmlReport(wrap: RoundWrapUp): string {
-  const scoreDisplay =
-    wrap.totalScore !== null ? `${wrap.totalScore} (${formatToPar(wrap.toPar)})` : `Par ${wrap.totalPar}`;
+  const scoreDisplay = formatRoundScore(wrap);
 
   const clubRows = wrap.clubBreakdowns
     .map((c) => {
@@ -162,7 +165,7 @@ export function renderHtmlReport(wrap: RoundWrapUp): string {
           : `<span class="badge">Par ${h.par}</span>`;
       const shotItems =
         h.shots.length === 0
-          ? `<p class="dim">No full shots taped.</p>`
+          ? `<p class="dim">No full shots logged.</p>`
           : h.shots
               .map((s) => {
                 const mediaEl = s.mediaFile
@@ -199,19 +202,19 @@ export function renderHtmlReport(wrap: RoundWrapUp): string {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Round Tape Wrap-Up · ${esc(wrap.course)} (${esc(wrap.date)})</title>
+  <title>Pin High Wrap-Up · ${esc(wrap.course)} (${esc(wrap.date)})</title>
   <style>
     :root {
-      --bay: #0b0e12; --panel: #131820; --raised: #1a212b; --line: rgba(240,244,248,0.12);
-      --ink: #f3f5f7; --dim: #9aa5b4; --tracer: #b9f552; --cool: #6fd4f5; --miss: #f5aa42;
+      --bay: #faf7ec; --panel: #fffdf8; --raised: #f5f2e7; --line: #ccd5c9;
+      --ink: #10372f; --dim: #49645e; --tracer: #216a42; --cool: #336659; --miss: #ae3719;
       --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
       --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
     }
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; min-width: 0; overflow-wrap: anywhere; }
     body { margin: 0; background: var(--bay); color: var(--ink); font: 400 15px/1.55 var(--sans); padding: 2rem 1rem 4rem; }
     main { max-width: 56rem; margin: 0 auto; display: grid; gap: 1.5rem; }
     h1, h2, h3 { margin: 0; letter-spacing: -0.02em; }
-    h1 { font-size: 1.7rem; }
+    h1 { font: bold 2rem Georgia, serif; }
     h2 { font-size: 1.05rem; margin-bottom: 0.75rem; border-bottom: 1px solid var(--line); padding-bottom: 0.45rem; }
     .dim { color: var(--dim); } .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
     .tracer { color: var(--tracer); } .miss { color: var(--miss); }
@@ -238,6 +241,11 @@ export function renderHtmlReport(wrap: RoundWrapUp): string {
     .shot p { margin: 0; }
     audio, video { margin-top: 0.5rem; max-width: 100%; border-radius: 6px; }
     pre { margin: 0; padding: 0.85rem; background: var(--bay); border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; font: 400 0.8rem/1.5 var(--mono); color: var(--ink); }
+    @media (max-width: 510px) {
+      section { padding: 0.65rem; }
+      td, th { padding: .5rem .15rem; font-size: .75rem; letter-spacing: 0; }
+      td .dim { display: none; }
+    }
   </style>
 </head>
 <body>
@@ -249,7 +257,7 @@ export function renderHtmlReport(wrap: RoundWrapUp): string {
 
     <div class="stats">
       <div class="stat"><strong>${esc(scoreDisplay)}</strong><span>Round Score</span></div>
-      <div class="stat"><strong>${wrap.totalShots}</strong><span>Shots Taped</span></div>
+      <div class="stat"><strong>${wrap.totalShots}</strong><span>Shots logged</span></div>
       <div class="stat"><strong class="tracer">${wrap.pureRate !== null ? `${wrap.pureRate}%` : "—"}</strong><span>Pure Strike Rate</span></div>
       <div class="stat"><strong class="miss">${wrap.blowupTax.taxAboveDouble > 0 ? `-${wrap.blowupTax.taxAboveDouble}` : "0"}</strong><span>Blow-Up Tax (&gt;2x)</span></div>
     </div>

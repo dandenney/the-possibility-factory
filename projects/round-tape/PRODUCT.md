@@ -2,13 +2,17 @@
 
 <!-- impeccable:product-schema 1 -->
 
+## Register
+
+product
+
 ## Platform
 
 web
 
 ## Stack
 
-delegated: static Vite + TypeScript PWA with self-hosted Fontsource fonts (`@fontsource/space-grotesk`, `@fontsource/ibm-plex-mono`), IndexedDB, service worker, and a zero-dependency Node 22 TypeScript local CLI (`cli/wrap-up.ts`), matching the Ball Flight golf projects in `projects/`.
+Static Vite + TypeScript PWA with self-hosted Fontsource fonts (`@fontsource-variable/fraunces`, `@fontsource/ibm-plex-mono`), IndexedDB, service worker, and a zero-dependency Node 22 TypeScript local CLI (`cli/wrap-up.ts`), matching the Ball Flight golf projects in `projects/`.
 
 ## Users
 
@@ -16,11 +20,11 @@ Golfers walking or riding a round (inferred: Dan and everyday 10–30 handicap g
 
 ## Product Purpose
 
-Capture 3-second voice notes and occasional short video clips after full shots (skipping putts) completely offline on the course, auto-tagged with hole, shot number, timestamp, and optional GPS, then export a single `.zip` to turn into a hole-by-hole round story, club miss breakdown, blow-up hole tax, and next practice session focus.
+Capture brief dictated or typed text notes and occasional short video clips after full shots (skipping putts) completely offline on the course, auto-tagged with hole, shot number, timestamp, and optional GPS, then export a single `.zip` to turn into a hole-by-hole round story, club miss breakdown, blow-up hole tax, and next practice session focus.
 
 ## Positioning
 
-Unlike GPS/stat-tracking golf apps that demand 10 taps per shot and slow down pace of play, Round Tape reduces on-course capture to one giant thumb button and keeps all audio, video, and post-round analysis 100% local with zero subscriptions or hosted API calls.
+Pin High opens straight to the current hole. The keyboard handles dictation. The app stores text, video and post-round analysis locally, with no accounts or hosted model calls.
 
 ## Operating Context
 
@@ -31,21 +35,21 @@ Unlike GPS/stat-tracking golf apps that demand 10 taps per shot and slow down pa
 
 - Offline-first PWA: service worker caches the app shell; IndexedDB stores rounds and media blobs locally.
 - Zero hosted API calls, zero analytics, zero runtime cloud dependencies.
-- iOS Safari `MediaRecorder` compatibility (`audio/mp4` fallback) and native camera video capture (`capture="environment"`).
+- Native keyboard input, playback of previous voice notes and native camera video capture (`capture="environment"`).
 - Must work as a standalone shareable demo on desktop/mobile via a built-in realistic sample round.
 
 ## Brand Commitments
 
-- Ball Flight dark bay identity matching `dandenney.com/golf`, `stock-yardage`, and `your-bag-on-a-tour-hole` (explicitly requested by Dan in idea #206).
-- Tracer chartreuse (`--tracer`) for active capture / pure strikes, cool cyan (`--cool`) for video / telemetry, amber (`--miss`) for misses and blow-up hole tax.
+A printed golf landscape gives the on-course view its character. Warm paper, deep pine and a yellow note action stay legible in sunlight. Fraunces carries the wordmark and hole number. The controls use the system font.
 
 ## Product Principles
 
-- One-thumb capture above the fold: hole counter and giant voice button are immediately reachable without scrolling.
-- Never block the swing: GPS is optional and non-blocking; club and miss tags are optional and auto-parsed from notes when possible.
-- Own your tape: every round exports as a plain, readable `.zip` (`manifest.json` + `media/`).
-- Honest telemetry: wrap-up insights come strictly from the recorded shots and scorecard numbers, never fabricated advice.
+- Keep the note button within thumb reach and the current hole visible at a glance.
+- Open the keyboard immediately. Keep a separate draft for each hole.
+- Save text before waiting for GPS. Infer club, miss and yardage, with corrections available later.
+- Keep setup and analysis out of the shot flow. Show the most recent saved entry for a quick check.
+- Preserve old recordings, ZIP compatibility and local ownership of the data.
 
 ## Accessibility & Inclusion
 
-WCAG AA contrast on the dark bay, visible `:focus-visible` rings, `prefers-reduced-motion` honored, touch targets ≥ 44px on mobile (giant capture button ≥ 120px), safe-area insets for notched phones, and zero horizontal scroll at 390px.
+Support reduced motion, visible keyboard focus, 44px minimum touch targets, safe areas and large input text. Check narrow screens with the keyboard open. Keep typing available when dictation is unavailable.

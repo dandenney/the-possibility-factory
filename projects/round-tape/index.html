@@ -3,15 +3,15 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0b0e12" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#fbedcf" />
+    <meta name="color-scheme" content="light" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="Round Tape" />
-    <title>Round Tape: On-Course Voice &amp; Video Golf Shot Journal</title>
-    <meta name="description" content="Offline-first on-course golf shot journal with one giant voice-note button, quick video capture, hole counter, ZIP export, and local round wrap-up." />
-    <meta property="og:title" content="Round Tape" />
-    <meta property="og:description" content="Offline-first on-course voice &amp; video shot journal. Tap once after each full shot, export a zip, and turn it into a hole-by-hole round wrap-up." />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Pin High" />
+    <title>Pin High: Golf shot journal</title>
+    <meta name="description" content="Dictate a quick note after every shot, save video clips and review your round offline." />
+    <meta property="og:title" content="Pin High" />
+    <meta property="og:description" content="A pocket golf journal for quick shot notes, video clips and hole-by-hole reviews." />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://round-tape.netlify.app/" />
     <meta property="og:image" content="https://round-tape.netlify.app/og.png" />
@@ -20,28 +20,11 @@
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   </head>
   <body>
-    <header class="top">
-      <a class="brand" href="#top" aria-label="Round Tape">
-        <svg class="brand-mark" viewBox="0 0 28 16" aria-hidden="true">
-          <path d="M1 14 C 7 -1, 17 -1, 23 8" />
-          <circle cx="24.5" cy="10.5" r="2.4" />
-        </svg>
-        <span>Round Tape</span>
-      </a>
-      <div class="top-actions">
-        <div class="seg" role="tablist" aria-label="View mode">
-          <button type="button" role="tab" id="tab-tape" aria-selected="true" class="seg-btn active">Tape</button>
-          <button type="button" role="tab" id="tab-wrapup" aria-selected="false" class="seg-btn">Wrap-Up</button>
-        </div>
-        <button type="button" class="btn btn-primary" id="btn-export">Export .zip</button>
-      </div>
-    </header>
-
-    <main class="shell" id="app"></main>
-
+    <main id="app"></main>
+    <dialog id="sheet" aria-labelledby="sheet-title"></dialog>
     <input type="file" id="video-input" accept="video/*" capture="environment" hidden />
     <input type="file" id="scorecard-input" accept=".csv,.json,text/csv,application/json" hidden />
 

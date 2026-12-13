@@ -1,4 +1,8 @@
-# Round Tape: On-Course Voice & Video Shot Journal + Local Round Wrap-Up
+# Pin High
+
+The current flow uses typed or dictated text as the primary shot record. Video is optional. See [README](README.md) for the updated workflow. The original Round Tape concept below documents the initial draft.
+
+## Original brief
 
 Idea #206 from the factory board (origin: manual, shortlisted by Dan).
 

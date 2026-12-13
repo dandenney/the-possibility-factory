@@ -19,11 +19,12 @@
 - `src/wrapup.ts`: pure round analysis engine (hole-by-hole timeline, club miss matrix, blow-up hole tax, next GOLFTEC session focus, `dandenney.com/golf` `Round` snippet). No DOM.
 - `src/report.ts`: pure HTML (`report.html`) and Markdown (`round.md`) report generators shared by the CLI and browser preview. No DOM.
 - `src/demo.ts`: realistic 9-hole Harpeth Valley sample round for instant exploration.
-- `src/db.ts`: IndexedDB persistence for rounds and audio/video blobs.
-- `src/capture.ts`: MediaRecorder audio capture (iOS `audio/mp4` + `audio/webm` negotiation), optional Web Speech API draft transcript, and non-blocking GPS helper.
-- `src/main.ts` & `src/style.css`: Ball Flight dark bay PWA interface.
+- `src/db.ts`: IndexedDB persistence for rounds, clips and legacy audio.
+- `src/capture.ts`: Video file extensions and optional GPS.
+- `src/journal.ts`: Round creation and sizing, shot numbering, text notes and tag corrections.
+- `src/main.ts` & `src/style.css`: Pin High mobile journal. Use native keyboard dictation for text notes.
 - `public/manifest.webmanifest`, `public/sw.js`, `public/icon.svg`: PWA manifest, offline service worker, and app icon.
-- `public/og.png`: social preview card (1200×630) rendered from the live site.
+- `public/og.png`: social preview card (1200×630) rendered from the app.
 - `cli/wrap-up.ts`: local Node 22 CLI that reads a Round Tape `.zip` + optional scorecard and writes `report.html`, `round.md`, `round.json`, and extracted `media/`.
 
 ## Rules

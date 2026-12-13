@@ -2,7 +2,7 @@
   "name": "round-tape",
   "version": "0.1.0",
   "private": true,
-  "description": "Offline-first on-course golf voice & video shot journal PWA with ZIP export and local round wrap-up CLI.",
+  "description": "Offline-first on-course golf notes & video shot journal PWA with ZIP export and local round wrap-up CLI.",
   "type": "module",
   "license": "MIT",
   "engines": {
@@ -18,8 +18,8 @@
     "check": "pnpm typecheck && pnpm test && pnpm build"
   },
   "dependencies": {
-    "@fontsource/ibm-plex-mono": "^5.2.0",
-    "@fontsource/space-grotesk": "^5.2.0"
+    "@fontsource-variable/fraunces": "^5.3.2",
+    "@fontsource/ibm-plex-mono": "^5.2.0"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",

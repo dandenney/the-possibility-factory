@@ -1,113 +1,73 @@
-import type { RoundRecord } from "./types.ts";
+import type { GpsFix, RoundRecord } from "./types.ts";
 
-const DB_NAME = "round-tape-db";
-const DB_VERSION = 1;
-const STORE_ROUNDS = "rounds";
-const STORE_MEDIA = "media";
+// Keep the original database and object stores, including old voice recordings.
+let connection: Promise<IDBDatabase> | undefined;
+function openDb(): Promise<IDBDatabase> {
+  return (connection ??= new Promise((resolve, reject) => {
+    const req = indexedDB.open("round-tape-db", 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      db.createObjectStore("rounds", { keyPath: "id" });
+      db.createObjectStore("media");
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  }));
+}
 
-const memRounds = new Map<string, RoundRecord>();
-const memMedia = new Map<string, Blob>();
-
-function openDb(): Promise<IDBDatabase | null> {
-  if (typeof indexedDB === "undefined") return Promise.resolve(null);
-  return new Promise((resolve) => {
-    try {
-      const req = indexedDB.open(DB_NAME, DB_VERSION);
-      req.onupgradeneeded = () => {
-        const db = req.result;
-        if (!db.objectStoreNames.contains(STORE_ROUNDS)) {
-          db.createObjectStore(STORE_ROUNDS, { keyPath: "id" });
-        }
-        if (!db.objectStoreNames.contains(STORE_MEDIA)) {
-          db.createObjectStore(STORE_MEDIA);
-        }
-      };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => resolve(null);
-    } catch {
-      resolve(null);
-    }
+function read<T>(request: IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
   });
 }
 
 export async function listRounds(): Promise<RoundRecord[]> {
   const db = await openDb();
-  if (!db) {
-    return [...memRounds.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  }
-  return new Promise((resolve) => {
-    const tx = db.transaction(STORE_ROUNDS, "readonly");
-    const req = tx.objectStore(STORE_ROUNDS).getAll();
+  const rounds: RoundRecord[] = await read(db.transaction("rounds").objectStore("rounds").getAll());
+  return rounds.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+// Commit a clip and its journal entry together. Never acknowledge a failed write.
+export async function saveRound(round: RoundRecord, media?: { id: string; file?: Blob }): Promise<void> {
+  // File-backed Blob writes can stall in private WebKit contexts. Read the
+  // short clip before opening the transaction and store its bytes instead.
+  const clip = media?.file && { data: await media.file.arrayBuffer(), type: media.file.type };
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(media ? ["rounds", "media"] : ["rounds"], "readwrite");
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error);
+    tx.objectStore("rounds").put(round);
+    if (clip && media) tx.objectStore("media").put(clip, media.id);
+    else if (media) tx.objectStore("media").delete(media.id);
+  });
+}
+
+export async function getMedia(id: string): Promise<Blob | undefined> {
+  const db = await openDb();
+  const saved: Blob | { data: ArrayBuffer; type: string } | undefined = await read(
+    db.transaction("media").objectStore("media").get(id),
+  );
+  if (!saved || saved instanceof Blob) return saved;
+  return new Blob([saved.data], { type: saved.type });
+}
+
+export async function attachGps(roundId: string, shotId: string, gps: GpsFix): Promise<void> {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction("rounds", "readwrite");
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error);
+    const store = tx.objectStore("rounds");
+    const req = store.get(roundId);
     req.onsuccess = () => {
-      const rows = (req.result as RoundRecord[]) ?? [];
-      resolve(rows.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
+      const round: RoundRecord | undefined = req.result;
+      const shot = round?.shots.find((s) => s.id === shotId);
+      if (shot) {
+        shot.gps = gps;
+        store.put(round);
+      }
     };
-    req.onerror = () => resolve([]);
-  });
-}
-
-export async function saveRound(round: RoundRecord): Promise<void> {
-  const stamped: RoundRecord = { ...round, updatedAt: new Date().toISOString() };
-  memRounds.set(stamped.id, stamped);
-  const db = await openDb();
-  if (!db) return;
-  await new Promise<void>((resolve) => {
-    const tx = db.transaction(STORE_ROUNDS, "readwrite");
-    tx.objectStore(STORE_ROUNDS).put(stamped);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => resolve();
-  });
-}
-
-export async function deleteRound(id: string): Promise<void> {
-  memRounds.delete(id);
-  const db = await openDb();
-  if (!db) return;
-  await new Promise<void>((resolve) => {
-    const tx = db.transaction(STORE_ROUNDS, "readwrite");
-    tx.objectStore(STORE_ROUNDS).delete(id);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => resolve();
-  });
-}
-
-export async function saveMedia(shotId: string, blob: Blob): Promise<void> {
-  memMedia.set(shotId, blob);
-  const db = await openDb();
-  if (!db) return;
-  await new Promise<void>((resolve) => {
-    const tx = db.transaction(STORE_MEDIA, "readwrite");
-    tx.objectStore(STORE_MEDIA).put(blob, shotId);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => resolve();
-  });
-}
-
-export async function getMedia(shotId: string): Promise<Blob | null> {
-  const cached = memMedia.get(shotId);
-  if (cached) return cached;
-  const db = await openDb();
-  if (!db) return null;
-  return new Promise((resolve) => {
-    const tx = db.transaction(STORE_MEDIA, "readonly");
-    const req = tx.objectStore(STORE_MEDIA).get(shotId);
-    req.onsuccess = () => {
-      const blob = (req.result as Blob | undefined) ?? null;
-      if (blob) memMedia.set(shotId, blob);
-      resolve(blob);
-    };
-    req.onerror = () => resolve(null);
-  });
-}
-
-export async function deleteMedia(shotId: string): Promise<void> {
-  memMedia.delete(shotId);
-  const db = await openDb();
-  if (!db) return;
-  await new Promise<void>((resolve) => {
-    const tx = db.transaction(STORE_MEDIA, "readwrite");
-    tx.objectStore(STORE_MEDIA).delete(shotId);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => resolve();
   });
 }

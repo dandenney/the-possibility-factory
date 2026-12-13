@@ -8,12 +8,12 @@ importers:
 
   .:
     dependencies:
+      '@fontsource-variable/fraunces':
+        specifier: ^5.3.2
+        version: 5.3.2
       '@fontsource/ibm-plex-mono':
         specifier: ^5.2.0
         version: 5.3.2
-      '@fontsource/space-grotesk':
-        specifier: ^5.2.0
-        version: 5.3.1
     devDependencies:
       '@types/node':
         specifier: ^22.15.0
@@ -30,11 +30,11 @@ importers:
 
 packages:
 
+  '@fontsource-variable/fraunces@5.3.2':
+    resolution: {integrity: sha512-OGyiJOTaae2Wf6PO26LGuXTAgZTV11gb0vqs+F6xpmk5OkUvnCArlIT//2yV78XgYGvrgDPUJzC4Gq9jdso7DQ==}
+
   '@fontsource/ibm-plex-mono@5.3.2':
     resolution: {integrity: sha512-FTiS2Eikv25AeMo5qslJhEAV4VWzREQE37VzgXCd3ekccNCGaegEhJdj+rPTvAIxNbshImF1GzOcLFQR9d6T/w==}
-
-  '@fontsource/space-grotesk@5.3.1':
-    resolution: {integrity: sha512-z5zh+8Ik923J2wJy51NxiDVcGEV5PAkYCXKJ4PMle6m6A6p4nIYKdTcN+MWxxRvsQG25/8Cg3FzY7gn0V9Xsnw==}
 
   '@jridgewell/resolve-uri@3.1.3':
     resolution: {integrity: sha512-lhTtjtoEArWBjismtfS761S9Hlyn+nIZqOZVYoZ1Xn82PMNMVnk+jj/NhC4fAXGTs7ydONcJiR5vyQBTMDu27g==}
@@ -441,9 +441,9 @@ packages:
 
 snapshots:
 
-  '@fontsource/ibm-plex-mono@5.3.2': {}
+  '@fontsource-variable/fraunces@5.3.2': {}
 
-  '@fontsource/space-grotesk@5.3.1': {}
+  '@fontsource/ibm-plex-mono@5.3.2': {}
 
   '@jridgewell/resolve-uri@3.1.3': {}
 

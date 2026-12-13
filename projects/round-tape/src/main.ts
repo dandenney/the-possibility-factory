@@ -1,66 +1,37 @@
-import "@fontsource/ibm-plex-mono/400.css";
-import "@fontsource/ibm-plex-mono/500.css";
-import "@fontsource/ibm-plex-mono/600.css";
-import "@fontsource/space-grotesk/400.css";
-import "@fontsource/space-grotesk/500.css";
-import "@fontsource/space-grotesk/600.css";
-import "@fontsource/space-grotesk/700.css";
+/// <reference types="vite/client" />
 import "./style.css";
-
-import { extForMediaFile, getOptionalGps, VoiceRecorder } from "./capture.ts";
-import { deleteMedia, getMedia, listRounds, saveMedia, saveRound } from "./db.ts";
+import { extForMediaFile, getOptionalGps } from "./capture.ts";
+import { attachGps, getMedia, listRounds, saveRound } from "./db.ts";
 import { createDemoRound } from "./demo.ts";
-import { formatDuration, formatToPar, parseShotNote, slugify } from "./parse.ts";
+import { formatToPar, slugify } from "./parse.ts";
 import { renderHtmlReport, renderMarkdownReport } from "./report.ts";
 import { mergeScorecard, parseScorecard } from "./scorecard.ts";
 import {
   CLUB_LABEL,
-  CLUB_SHORT,
-  FULL_SHOT_CLUBS,
+  CLUB_ORDER,
   MISS_LABEL,
-  MISS_SHORT,
   MISS_TAGS,
   type ClubId,
   type MissTag,
   type RoundRecord,
-  type ScorecardImport,
   type ShotRecord,
 } from "./types.ts";
 import { buildWrapUp } from "./wrapup.ts";
 import { createZip, type ZipEntry } from "./zip.ts";
+import { blankRound, editShot, newShot, nextShotNumber, resizeRound } from "./journal.ts";
+import { icon } from "./icons.ts";
 
-type ViewMode = "tape" | "wrapup";
-
-const SVG_MIC = `<svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5 10.5a7 7 0 0 0 14 0"/><path d="M12 17.5V21.5"/><path d="M8.5 21.5h7"/></svg>`;
-const SVG_STOP = `<svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="5.5" width="13" height="13" rx="2.5" fill="currentColor" stroke="none"/></svg>`;
-const SVG_VIDEO = `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="13.5" height="12" rx="2.5"/><path d="M16 10l5.5-3v10L16 14z"/></svg>`;
-const SVG_NOTE = `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5h16"/><path d="M7.5 14.5l8.5-8.5 3 3-8.5 8.5-3.8.8z"/></svg>`;
-const SVG_GPS = `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg>`;
-const SVG_TRASH = `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9.5 7V4.5h5V7M7 7l1 12.5h8L17 7"/></svg>`;
-
-const appEl = document.getElementById("app") as HTMLElement;
-const tabTapeBtn = document.getElementById("tab-tape") as HTMLButtonElement;
-const tabWrapupBtn = document.getElementById("tab-wrapup") as HTMLButtonElement;
-const exportBtn = document.getElementById("btn-export") as HTMLButtonElement;
-const videoInput = document.getElementById("video-input") as HTMLInputElement;
-const scorecardInput = document.getElementById("scorecard-input") as HTMLInputElement;
-const toastEl = document.getElementById("toast") as HTMLElement;
-
-const recorder = new VoiceRecorder();
-const mediaUrls = new Map<string, string>();
-let toastTimer: number | null = null;
-let recTickTimer: number | null = null;
-
-let mode: ViewMode = "tape";
-let round: RoundRecord = createDemoRound();
-let activeHole = 1;
-let feedFilter: "hole" | "all" = "hole";
-let gpsEnabled = localStorage.getItem("round-tape:gps") !== "off";
-let selectedClub: ClubId | undefined;
-let selectedMiss: MissTag | undefined;
-let showQuickNote = false;
-let liveTranscript = "";
-let pairedScorecard: ScorecardImport | undefined;
+const app = document.querySelector<HTMLElement>("#app")!;
+const sheet = document.querySelector<HTMLDialogElement>("#sheet")!;
+const video = document.querySelector<HTMLInputElement>("#video-input")!;
+const scorecard = document.querySelector<HTMLInputElement>("#scorecard-input")!;
+const toastEl = document.querySelector<HTMLElement>("#toast")!;
+let toastTimer: number;
+let round: RoundRecord;
+let hole = 1;
+let mode: "play" | "log" | "insights" = "play";
+let busy = false;
+let mediaUrl: string | undefined;
 
 function esc(value: string): string {
   return value
@@ -80,212 +51,13 @@ function showToast(message: string): void {
   }, 2800);
 }
 
-function makeId(prefix: string): string {
-  const rand = Math.random().toString(36).slice(2, 7);
-  return `${prefix}-${Date.now().toString(36)}-${rand}`;
-}
-
-function createBlankRound(holesPlayed: 9 | 18 = 9): RoundRecord {
-  const now = new Date().toISOString();
-  return {
-    schema: "round-tape/v1",
-    id: makeId("round"),
-    course: "",
-    tees: "",
-    date: now.slice(0, 10),
-    holesPlayed,
-    pars: Array.from({ length: holesPlayed }, () => 4),
-    scores: Array.from({ length: holesPlayed }, () => null),
-    notes: "",
-    createdAt: now,
-    updatedAt: now,
-    shots: [],
-  };
-}
-
-function nextShotNumber(hole: number): number {
-  const count = round.shots.filter((s) => s.hole === hole).length;
-  return count + 1;
-}
-
 function formatClock(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
   return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
-function formatRecClock(ms: number): string {
-  const secs = Math.floor(ms / 1000);
-  const tenths = Math.floor((ms % 1000) / 100);
-  const mins = Math.floor(secs / 60);
-  const rem = secs % 60;
-  return `${mins}:${String(rem).padStart(2, "0")}.${tenths}`;
-}
-
-async function persist(): Promise<void> {
-  round.updatedAt = new Date().toISOString();
-  await saveRound(round);
-}
-
-async function ensureMediaUrl(shot: ShotRecord): Promise<string | null> {
-  if (!shot.mediaFile) return null;
-  const cached = mediaUrls.get(shot.id);
-  if (cached) return cached;
-  const blob = await getMedia(shot.id);
-  if (!blob) return null;
-  const url = URL.createObjectURL(blob);
-  mediaUrls.set(shot.id, url);
-  return url;
-}
-
-function setMode(next: ViewMode): void {
-  mode = next;
-  tabTapeBtn.classList.toggle("active", mode === "tape");
-  tabTapeBtn.setAttribute("aria-selected", String(mode === "tape"));
-  tabWrapupBtn.classList.toggle("active", mode === "wrapup");
-  tabWrapupBtn.setAttribute("aria-selected", String(mode === "wrapup"));
-  render();
-}
-
-function stopRecTimer(): void {
-  if (recTickTimer !== null) {
-    window.clearInterval(recTickTimer);
-    recTickTimer = null;
-  }
-}
-
-async function toggleVoiceCapture(): Promise<void> {
-  if (recorder.isRecording) {
-    stopRecTimer();
-    try {
-      const gpsPromise = gpsEnabled ? getOptionalGps(1200) : Promise.resolve(undefined);
-      const result = await recorder.stop();
-      const gps = await gpsPromise;
-      const hole = activeHole;
-      const shotOnHole = nextShotNumber(hole);
-      const id = makeId("shot");
-      const filename = `media/h${String(hole).padStart(2, "0")}-s${String(shotOnHole).padStart(2, "0")}-${id}.${result.ext}`;
-      const parsed = parseShotNote(result.transcript);
-
-      const shot: ShotRecord = {
-        id,
-        hole,
-        shotOnHole,
-        timestamp: new Date().toISOString(),
-        kind: "voice",
-        durationMs: result.durationMs,
-        mediaFile: filename,
-        mediaType: result.mimeType,
-        mediaSize: result.blob.size,
-        gps,
-        transcript: result.transcript,
-        club: selectedClub ?? parsed.club,
-        miss: selectedMiss ?? parsed.miss,
-        yardage: parsed.yardage,
-      };
-
-      await saveMedia(id, result.blob);
-      round.shots.push(shot);
-      selectedClub = undefined;
-      selectedMiss = undefined;
-      liveTranscript = "";
-      await persist();
-      showToast(`Saved voice note · Hole ${hole} Shot ${shotOnHole}`);
-      render();
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : "Could not save voice note.");
-      render();
-    }
-    return;
-  }
-
-  try {
-    liveTranscript = "";
-    await recorder.start((text) => {
-      liveTranscript = text;
-      const liveEl = document.getElementById("live-transcript");
-      if (liveEl) {
-        liveEl.textContent = text || "Listening…";
-        liveEl.hidden = !text;
-      }
-    });
-    render();
-    stopRecTimer();
-    recTickTimer = window.setInterval(() => {
-      const subEl = document.getElementById("voice-sub");
-      if (subEl && recorder.isRecording) {
-        subEl.textContent = `REC ${formatRecClock(recorder.elapsedMs)} · Tap to stop & save`;
-      }
-    }, 100);
-  } catch (err) {
-    showQuickNote = true;
-    showToast(err instanceof Error ? err.message : "Microphone unavailable — use Quick Note.");
-    render();
-  }
-}
-
-async function handleVideoPicked(file: File): Promise<void> {
-  const hole = activeHole;
-  const shotOnHole = nextShotNumber(hole);
-  const id = makeId("vid");
-  const ext = extForMediaFile(file);
-  const filename = `media/h${String(hole).padStart(2, "0")}-s${String(shotOnHole).padStart(2, "0")}-${id}.${ext}`;
-  const gps = gpsEnabled ? await getOptionalGps(2000) : undefined;
-
-  const shot: ShotRecord = {
-    id,
-    hole,
-    shotOnHole,
-    timestamp: new Date().toISOString(),
-    kind: "video",
-    mediaFile: filename,
-    mediaType: file.type || "video/mp4",
-    mediaSize: file.size,
-    gps,
-    transcript: "",
-    club: selectedClub,
-    miss: selectedMiss,
-  };
-
-  await saveMedia(id, file);
-  round.shots.push(shot);
-  selectedClub = undefined;
-  selectedMiss = undefined;
-  await persist();
-  showToast(`Saved video clip · Hole ${hole} Shot ${shotOnHole}`);
-  render();
-}
-
-async function addTextShot(text: string): Promise<void> {
-  const clean = text.trim();
-  if (!clean) return;
-  const hole = activeHole;
-  const shotOnHole = nextShotNumber(hole);
-  const parsed = parseShotNote(clean);
-  const gps = gpsEnabled ? await getOptionalGps(1500) : undefined;
-
-  const shot: ShotRecord = {
-    id: makeId("note"),
-    hole,
-    shotOnHole,
-    timestamp: new Date().toISOString(),
-    kind: "note",
-    gps,
-    transcript: clean,
-    club: selectedClub ?? parsed.club,
-    miss: selectedMiss ?? parsed.miss,
-    yardage: parsed.yardage,
-  };
-
-  round.shots.push(shot);
-  selectedClub = undefined;
-  selectedMiss = undefined;
-  await persist();
-  showToast(`Saved note · Hole ${hole} Shot ${shotOnHole}`);
-  render();
-}
-
-async function exportRoundZip(): Promise<void> {
+async function exportRoundZip(round: RoundRecord): Promise<void> {
   const encoder = new TextEncoder();
   const slug = slugify(round.course || "round");
   const zipName = `round-tape-${round.date}-${slug}.zip`;
@@ -295,12 +67,12 @@ async function exportRoundZip(): Promise<void> {
   entries.push({ name: "manifest.json", data: encoder.encode(manifestJson) });
 
   const readme = [
-    "Round Tape Export",
+    "Pin High Export",
     "=================",
     `Course: ${round.course || "Untitled Round"}`,
     `Date: ${round.date}`,
     `Holes: ${round.holesPlayed}`,
-    `Shots taped: ${round.shots.length}`,
+    `Shots logged: ${round.shots.length}`,
     "",
     "Run the local Round Wrap-Up CLI (Node 22+, zero hosted API calls):",
     `  node --experimental-strip-types projects/round-tape/cli/wrap-up.ts ${zipName}`,
@@ -315,7 +87,7 @@ async function exportRoundZip(): Promise<void> {
   for (const shot of round.shots) {
     if (!shot.mediaFile) continue;
     const blob = await getMedia(shot.id);
-    if (!blob) continue;
+    if (!blob) throw new Error("Missing media for hole " + shot.hole + ". Could not export.");
     const buf = new Uint8Array(await blob.arrayBuffer());
     entries.push({ name: shot.mediaFile, data: buf });
     mediaCount += 1;
@@ -331,7 +103,9 @@ async function exportRoundZip(): Promise<void> {
   a.download = zipName;
   a.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 4000);
-  showToast(`Exported ${zipName} (${mediaCount} media clip${mediaCount === 1 ? "" : "s"})`);
+  showToast(
+    `ZIP ready · ${countShots(round.shots.length)} · ${mediaCount} clip${mediaCount === 1 ? "" : "s"}`,
+  );
 }
 
 function downloadFile(filename: string, content: string, mime: string): void {
@@ -353,663 +127,564 @@ async function copyText(text: string, label: string): Promise<void> {
   }
 }
 
-function renderTapeView(): string {
-  const isDemo = round.id.startsWith("demo-");
-  const holeIdx = activeHole - 1;
-  const par = round.pars[holeIdx] ?? 4;
-  const score = round.scores[holeIdx] ?? null;
-  const holeShots = round.shots.filter((s) => s.hole === activeHole);
-  const shownShots = (feedFilter === "hole" ? holeShots : round.shots)
-    .slice()
-    .sort((a, b) => b.hole - a.hole || b.shotOnHole - a.shotOnHole);
+const currentKey = "round-tape:active";
+const holeKey = () => `round-tape:hole:${round.id}`;
+const draftKey = () => `round-tape:draft:${round.id}:${hole}`;
+const gpsOn = () => localStorage.getItem("round-tape:gps") === "on";
+const demo = () => round.id.startsWith("demo-");
+const countShots = (n: number) => `${n} shot${n === 1 ? "" : "s"}`;
+const shotText = (s: ShotRecord) => s.transcript || (s.kind === "video" ? "Video clip" : "Voice recording");
+const roundName = (r: RoundRecord) => esc(r.course || "Untitled round");
+const logo = `<span class="brand"><svg viewBox="0 0 36 36" aria-hidden="true">
+  <ellipse cx="13" cy="30" rx="12" ry="3.2" fill="currentColor"/>
+  <path d="M13 30V3" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+  <path fill="#e9441c" d="M14 3c8-2 11 6 22 3-6 9-14 4-22 11Z"/>
+</svg>Pin High</span>`;
 
-  const holePills = Array.from({ length: round.holesPlayed }, (_, i) => {
-    const h = i + 1;
-    const count = round.shots.filter((s) => s.hole === h).length;
-    const s = round.scores[i] ?? null;
-    const p = round.pars[i] ?? 4;
-    const isBlowup = s !== null && s - p >= 3;
-    return `<button type="button" class="hole-pill ${h === activeHole ? "active" : ""} ${isBlowup ? "blowup" : ""}" data-hole="${h}" aria-label="Hole ${h}, ${count} shots">
-      <span>${String(h).padStart(2, "0")}</span>
-      <small>${s !== null ? `${s}` : count > 0 ? `${count}s` : "·"}</small>
-    </button>`;
-  }).join("");
-
-  const clubChips = FULL_SHOT_CLUBS.map(
-    (c) =>
-      `<button type="button" class="chip-btn ${selectedClub === c ? "selected" : ""}" data-pre-club="${c}">${CLUB_SHORT[c]}</button>`,
-  ).join("");
-
-  const missChips = MISS_TAGS.map(
-    (m) =>
-      `<button type="button" class="chip-btn ${m !== "pure" ? "miss-chip" : ""} ${selectedMiss === m ? "selected" : ""}" data-pre-miss="${m}">${MISS_SHORT[m]}</button>`,
-  ).join("");
-
-  const shotListHtml =
-    shownShots.length === 0
-      ? `<div class="empty-state">No full shots taped on Hole ${activeHole} yet.<br />Tap the voice button after your tee shot — skip putts.</div>`
-      : shownShots
-          .map((shot) => {
-            const kindBadge =
-              shot.kind === "video"
-                ? `<span class="badge cool">VIDEO${shot.durationMs ? ` ${formatDuration(shot.durationMs)}` : ""}</span>`
-                : shot.kind === "voice"
-                  ? `<span class="badge tracer">VOICE${shot.durationMs ? ` ${formatDuration(shot.durationMs)}` : ""}</span>`
-                  : `<span class="badge">NOTE</span>`;
-            const clubBadge = shot.club ? `<span class="badge">${CLUB_SHORT[shot.club]}</span>` : "";
-            const yardBadge = shot.yardage ? `<span class="badge">${shot.yardage}y</span>` : "";
-            const missBadge = shot.miss
-              ? `<span class="badge ${shot.miss === "pure" ? "tracer" : "miss"}">${esc(MISS_SHORT[shot.miss])}</span>`
-              : "";
-            const gpsText = shot.gps
-              ? `${shot.gps.lat.toFixed(4)}, ${shot.gps.lng.toFixed(4)} (±${shot.gps.accuracyM}m)`
-              : "No GPS";
-
-            return `<article class="shot-item" data-shot-id="${esc(shot.id)}">
-              <div class="shot-top">
-                <div class="shot-badges">
-                  <span class="badge">H${shot.hole} · S${shot.shotOnHole}</span>
-                  ${kindBadge}
-                  ${clubBadge}
-                  ${yardBadge}
-                  ${missBadge}
-                </div>
-                <button type="button" class="btn btn-ghost" data-delete-shot="${esc(shot.id)}" aria-label="Delete shot">${SVG_TRASH}</button>
-              </div>
-              <textarea class="shot-transcript" data-edit-transcript="${esc(shot.id)}" rows="2" placeholder="Add or edit shot note (auto-parses club, miss, yardage)…">${esc(shot.transcript)}</textarea>
-              <div class="shot-media" data-media-slot="${esc(shot.id)}"></div>
-              <div class="shot-foot">
-                <span>${formatClock(shot.timestamp)} · ${gpsText}</span>
-                <div class="shot-badges">
-                  <select class="chip-btn" data-shot-club="${esc(shot.id)}" aria-label="Club">
-                    <option value="">Club</option>
-                    ${FULL_SHOT_CLUBS.map((c) => `<option value="${c}" ${shot.club === c ? "selected" : ""}>${CLUB_SHORT[c]} · ${CLUB_LABEL[c]}</option>`).join("")}
-                  </select>
-                  <select class="chip-btn" data-shot-miss="${esc(shot.id)}" aria-label="Outcome">
-                    <option value="">Outcome</option>
-                    ${MISS_TAGS.map((m) => `<option value="${m}" ${shot.miss === m ? "selected" : ""}>${MISS_LABEL[m]}</option>`).join("")}
-                  </select>
-                </div>
-              </div>
-            </article>`;
-          })
-          .join("");
-
-  const isRec = recorder.isRecording;
-
-  return `
-    ${
-      isDemo
-        ? `<div class="demo-banner">
-            <span>Loaded 9-hole Harpeth Valley demo round (${round.shots.length} shots taped). Tap Wrap-Up to see the breakdown or start a blank round on the first tee.</span>
-            <button type="button" class="btn btn-primary" id="btn-new-round">Start blank round</button>
-          </div>`
-        : ""
-    }
-
-    <div class="round-bar">
-      <input type="text" class="course-input" id="input-course" value="${esc(round.course)}" placeholder="Course name (e.g. Harpeth Valley)" aria-label="Course name" />
-      <input type="text" class="tees-input" id="input-tees" value="${esc(round.tees)}" placeholder="Tees" aria-label="Tees" />
-      <div class="round-meta">
-        <div class="mini-group" role="group" aria-label="Holes played">
-          <button type="button" class="mini-btn ${round.holesPlayed === 9 ? "active" : ""}" data-holes="9">9H</button>
-          <button type="button" class="mini-btn ${round.holesPlayed === 18 ? "active" : ""}" data-holes="18">18H</button>
-        </div>
-        <button type="button" class="pill-toggle ${gpsEnabled ? "on" : ""}" id="btn-gps" aria-pressed="${gpsEnabled}">
-          ${SVG_GPS} GPS ${gpsEnabled ? "ON" : "OFF"}
-        </button>
-        ${
-          !isDemo
-            ? `<button type="button" class="btn" id="btn-load-demo">Load demo</button>`
-            : ""
-        }
+function playView() {
+  const shots = round.shots.filter((s) => s.hole === hole);
+  const last = shots.at(-1);
+  const score = round.scores[hole - 1];
+  const draft = localStorage.getItem(draftKey())?.trim();
+  return `<section class="play">
+    <header class="top">
+      ${logo}
+      <button class="pill" data-action="log" aria-label="Round log">${icon("book")}Round log</button>
+      <button class="circle" data-action="settings" aria-label="Round settings">${icon("more")}</button>
+    </header>
+    <div class="readout">
+      <button class="eyebrow course" data-action="settings">
+        ${demo() ? "Sample · " : ""}${round.course ? esc(round.course) : hole > 9 ? "Back nine" : "Front nine"}
+      </button>
+      <div class="stepper">
+        <button class="circle" data-hole="${hole - 1}" aria-label="Previous hole" ${hole === 1 ? "disabled" : ""}>${icon("left")}</button>
+        <h1 aria-live="polite"><button data-action="hole" aria-label="Hole ${hole}, choose hole">Hole ${hole}</button></h1>
+        <button class="circle" data-hole="${hole + 1}" aria-label="Next hole" ${hole === round.holesPlayed ? "disabled" : ""}>${icon("right")}</button>
       </div>
+      <button class="meta" data-action="hole" aria-label="Hole details, par ${round.pars[hole - 1]}, ${countShots(shots.length)}">
+        Par ${round.pars[hole - 1]} <i></i> ${countShots(shots.length)}
+        ${score ? `<i></i> Score ${score}` : ""} ${icon("down")}
+      </button>
     </div>
-
-    <div class="tape-grid">
-      <section class="deck" aria-label="Shot capture">
-        <div class="hole-bar">
-          <div class="hole-stepper">
-            <button type="button" class="step-btn" id="btn-prev-hole" ${activeHole <= 1 ? "disabled" : ""} aria-label="Previous hole">−</button>
-            <div class="hole-readout">
-              <span class="hole-num">HOLE ${String(activeHole).padStart(2, "0")}</span>
-              <span class="hole-sub">${holeShots.length} shot${holeShots.length === 1 ? "" : "s"} taped</span>
-            </div>
-            <button type="button" class="step-btn" id="btn-next-hole" ${activeHole >= round.holesPlayed ? "disabled" : ""} aria-label="Next hole">+</button>
-          </div>
-
-          <div class="hole-controls">
-            <div class="mini-group" role="group" aria-label="Hole par">
-              ${[3, 4, 5]
-                .map(
-                  (p) =>
-                    `<button type="button" class="mini-btn ${par === p ? "active" : ""}" data-par="${p}">P${p}</button>`,
-                )
-                .join("")}
-            </div>
-            <div class="mini-group" role="group" aria-label="Hole score">
-              <button type="button" class="mini-btn" id="btn-score-dec" aria-label="Decrease score">−</button>
-              <span class="mini-btn active" aria-live="polite">${score !== null ? score : "–"}</span>
-              <button type="button" class="mini-btn" id="btn-score-inc" aria-label="Increase score">+</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="hole-pills" aria-label="Jump to hole">${holePills}</div>
-
-        <div class="capture-primary">
-          <button type="button" class="voice-btn ${isRec ? "recording" : ""}" id="btn-voice" aria-pressed="${isRec}">
-            ${isRec ? SVG_STOP : SVG_MIC}
-            <span class="voice-title">${isRec ? "Stop & Save Shot" : "Tap for 3-Second Voice Note"}</span>
-            <span class="voice-sub" id="voice-sub">${
-              isRec
-                ? `REC ${formatRecClock(recorder.elapsedMs)} · Tap to stop & save`
-                : `Auto-tags Hole ${activeHole} · Shot ${nextShotNumber(activeHole)}${gpsEnabled ? " · GPS" : ""}`
-            }</span>
-          </button>
-
-          <p class="live-transcript" id="live-transcript" ${isRec && liveTranscript ? "" : "hidden"}>${esc(liveTranscript)}</p>
-
-          <div class="capture-secondary">
-            <button type="button" class="secondary-btn video" id="btn-video">
-              ${SVG_VIDEO} Quick Video
-            </button>
-            <button type="button" class="secondary-btn" id="btn-toggle-note" aria-expanded="${showQuickNote}">
-              ${SVG_NOTE} Quick Note
-            </button>
-          </div>
-
-          ${
-            showQuickNote
-              ? `<form class="quick-note" id="quick-note-form">
-                  <input type="text" class="note-input" id="quick-note-input" placeholder="e.g. 7 iron leaked right into bunker, 145y" autocomplete="off" />
-                  <button type="submit" class="btn btn-primary">Log</button>
-                </form>`
-              : ""
-          }
-        </div>
-
-        <div class="tag-section">
-          <div class="tag-row-label">
-            <span>Optional pre-tag (or say it in your note)</span>
-            ${
-              selectedClub || selectedMiss
-                ? `<button type="button" class="btn-ghost" id="btn-clear-tags" style="font-size:0.74rem;padding:0.15rem 0.4rem;border-radius:6px;cursor:pointer;border:0;">Clear</button>`
-                : ""
-            }
-          </div>
-          <div class="chip-row" role="group" aria-label="Club quick tag">${clubChips}</div>
-          <div class="chip-row" role="group" aria-label="Outcome quick tag">${missChips}</div>
-        </div>
-      </section>
-
-      <section class="feed" aria-label="Recorded shots">
-        <div class="feed-head">
-          <h2>${feedFilter === "hole" ? `Hole ${activeHole} Tape` : `All Round Tape (${round.shots.length})`}</h2>
-          <div class="mini-group" role="group" aria-label="Filter tape">
-            <button type="button" class="mini-btn ${feedFilter === "hole" ? "active" : ""}" data-filter="hole">H${activeHole}</button>
-            <button type="button" class="mini-btn ${feedFilter === "all" ? "active" : ""}" data-filter="all">All (${round.shots.length})</button>
-          </div>
-        </div>
-        <div class="shot-list">${shotListHtml}</div>
-      </section>
+    <div class="dock">
+      <div class="actions">
+        <button class="add" data-action="note">${icon("note")}<span>${draft ? "Resume note" : "Add shot note"}</span></button>
+        <button class="film" data-action="video" aria-label="Record video">${icon("video")}</button>
+      </div>
+      ${
+        last
+          ? `<button class="last" aria-live="polite" data-edit="${esc(last.id)}">${icon("check")} <span>${esc(shotText(last))}</span>${icon("right")}</button>`
+          : `<p class="hint">${icon("mic")}Type or use your keyboard mic</p>`
+      }
     </div>
-  `;
+  </section>`;
 }
 
-function renderWrapUpView(): string {
-  const wrap = buildWrapUp(round, pairedScorecard);
-  const slug = slugify(wrap.course);
-  const cliCmd = `node --experimental-strip-types projects/round-tape/cli/wrap-up.ts round-tape-${wrap.date}-${slug}.zip --scorecard mad-caddie.csv`;
-
-  const scoreVal =
-    wrap.totalScore !== null ? `${wrap.totalScore} (${formatToPar(wrap.toPar)})` : `Par ${wrap.totalPar}`;
-
-  const clubRows = wrap.clubBreakdowns
-    .map((c) => {
-      const purePct = c.shots > 0 ? Math.round((c.pureCount / c.shots) * 100) : 0;
-      const dom = c.dominantMiss
-        ? `${esc(MISS_LABEL[c.dominantMiss])} (${c.misses[c.dominantMiss]})`
-        : "—";
-      return `<tr>
-        <td><strong>${CLUB_SHORT[c.club]}</strong> <span class="dim">${CLUB_LABEL[c.club]}</span></td>
-        <td class="num">${c.shots}</td>
-        <td class="num tracer">${c.pureCount} (${purePct}%)</td>
-        <td class="num miss">${c.missCount}</td>
-        <td>${dom}</td>
-      </tr>`;
-    })
-    .join("");
-
-  const blowupHtml =
-    wrap.blowupTax.holes.length === 0
-      ? `<p class="dim" style="margin:0">No blow-up holes (+3 or worse) recorded this round.</p>`
-      : `<p style="margin:0;font-size:0.9rem;color:var(--ink-soft)">
-          <strong class="miss">${wrap.blowupTax.holes.length} blow-up hole${wrap.blowupTax.holes.length === 1 ? "" : "s"}</strong>
-          cost <strong>+${wrap.blowupTax.totalOverPar}</strong> over par${
-            wrap.blowupTax.scoreIfCappedAtDouble !== null && wrap.totalScore !== null && wrap.blowupTax.taxAboveDouble > 0
-              ? ` — capping them at double bogey turns <strong>${wrap.totalScore}</strong> into <strong class="tracer">${wrap.blowupTax.scoreIfCappedAtDouble}</strong> (-${wrap.blowupTax.taxAboveDouble} strokes).`
-              : "."
-          }
-        </p>
-        <ul class="blowup-list">
-          ${wrap.blowupTax.holes
-            .map(
-              (b) => `<li>
-                <span class="badge miss">H${b.hole}</span>
-                <strong>${b.score !== null ? `${b.score} on par ${b.par} (+${b.overPar})` : `Par ${b.par}`}</strong>
-                <span class="dim">${esc(b.summary)}</span>
-              </li>`,
-            )
-            .join("")}
-        </ul>`;
-
-  const focusHtml = wrap.sessionFocus
+function logView() {
+  const wrap = buildWrapUp(round, round.scorecard);
+  const entries = wrap.holes.filter((h) => h.shots.length || h.score !== null);
+  const timeline = entries
     .map(
-      (f) => `<div class="focus-row">
-        <h3>${esc(f.title)}</h3>
-        <p class="evidence">${esc(f.evidence)}</p>
-        <p>${esc(f.drill)}</p>
-      </div>`,
+      (h) => `<section>
+    <button class="row" data-hole="${h.hole}">
+      <h2>Hole ${h.hole}</h2>
+      <span>Par ${h.par} ${h.score ? " · Score " + h.score : ""}</span>${icon("right")}
+    </button>
+    ${h.shots
+      .map(
+        (s) => `<button class="entry" data-edit="${esc(s.id)}">
+      <span class="index">${s.shotOnHole}</span>
+      <span>${esc(shotText(s))}
+      <small>${[
+        formatClock(s.timestamp),
+        s.kind === "video" ? "Video" : s.kind === "voice" ? "Voice" : "",
+        s.club && CLUB_LABEL[s.club],
+        s.miss && MISS_LABEL[s.miss],
+        s.yardage && s.yardage + " yd",
+        s.gps && "GPS",
+      ]
+        .filter(Boolean)
+        .join(" · ")}</small></span>
+      ${icon("right")}
+    </button>`,
+      )
+      .join("")}
+  </section>`,
     )
     .join("");
-
-  const timelineHtml = wrap.holes
-    .map((h) => {
-      const scoreBadge =
-        h.score !== null
-          ? `<span class="badge ${h.isBlowup ? "miss" : h.toPar !== null && h.toPar <= 0 ? "tracer" : ""}">${h.score} (${formatToPar(h.toPar)})</span>`
-          : `<span class="badge">Par ${h.par}</span>`;
-      const shots =
-        h.shots.length === 0
-          ? `<span class="dim" style="font-size:0.84rem">No full shots taped.</span>`
-          : h.shots
-              .map(
-                (s) => `<div class="timeline-shot">
-                  <div class="shot-badges">
-                    <span class="badge">S${s.shotOnHole}</span>
-                    ${s.club ? `<span class="badge">${CLUB_SHORT[s.club]}</span>` : ""}
-                    ${s.yardage ? `<span class="badge">${s.yardage}y</span>` : ""}
-                    ${s.miss ? `<span class="badge ${s.miss === "pure" ? "tracer" : "miss"}">${esc(MISS_SHORT[s.miss])}</span>` : ""}
-                    <span class="badge ${s.kind === "video" ? "cool" : ""}">${s.kind.toUpperCase()}</span>
-                  </div>
-                  <span>${esc(s.transcript || "(media note)")}</span>
-                </div>`,
-              )
-              .join("");
-      return `<article class="timeline-hole ${h.isBlowup ? "blowup" : ""}">
-        <div class="timeline-head">
-          <h3>Hole ${h.hole} <span class="dim mono" style="font-weight:400">Par ${h.par}</span></h3>
-          ${scoreBadge}
-        </div>
-        ${shots}
-      </article>`;
-    })
-    .join("");
-
-  return `
-    <div class="wrap-head">
-      <div>
-        <h1>${esc(wrap.course)}</h1>
-        <p class="dim mono" style="margin:0.25rem 0 0;font-size:0.8rem">${esc(wrap.date)} · ${wrap.holesPlayed} holes${wrap.tees ? ` · ${esc(wrap.tees)} tees` : ""}${wrap.scorecardSource ? ` · Paired: ${esc(wrap.scorecardSource)}` : ""}</p>
-      </div>
-      <div class="wrap-actions">
-        <button type="button" class="btn btn-cool" id="btn-pair-scorecard">Pair Mad Caddie / CSV</button>
-        <button type="button" class="btn" id="btn-download-html">Download HTML report</button>
-        <button type="button" class="btn" id="btn-copy-md">Copy Markdown</button>
-      </div>
-    </div>
-
-    <div class="summary-strip">
-      <div class="metric"><span class="metric-val">${esc(scoreVal)}</span><span class="metric-label">Round Score</span></div>
-      <div class="metric"><span class="metric-val">${wrap.totalShots}</span><span class="metric-label">Shots (${wrap.voiceCount}v / ${wrap.videoCount}vid)</span></div>
-      <div class="metric"><span class="metric-val tracer">${wrap.pureRate !== null ? `${wrap.pureRate}%` : "—"}</span><span class="metric-label">Pure Strike Rate</span></div>
-      <div class="metric"><span class="metric-val miss">${wrap.blowupTax.taxAboveDouble > 0 ? `-${wrap.blowupTax.taxAboveDouble}` : "0"}</span><span class="metric-label">Blow-Up Tax (&gt;2x)</span></div>
-    </div>
-
-    <div class="wrap-two-col">
-      <section class="wrap-panel">
-        <h2>Next GOLFTEC Session Focus</h2>
-        <div class="focus-list">${focusHtml}</div>
-      </section>
-
-      <section class="wrap-panel">
-        <h2>Blow-Up Hole Tax</h2>
-        ${blowupHtml}
-      </section>
-    </div>
-
-    <section class="wrap-panel">
-      <h2>Miss Patterns by Club</h2>
-      ${
-        wrap.clubBreakdowns.length > 0
-          ? `<div class="club-table-wrap"><table class="club-table"><thead><tr><th>Club</th><th class="num">Shots</th><th class="num">Pure</th><th class="num">Misses</th><th>Dominant Miss</th></tr></thead><tbody>${clubRows}</tbody></table></div>`
-          : `<p class="dim" style="margin:0">Tag clubs on your shots (or say the club in your voice note) to build the miss matrix.</p>`
-      }
+  const tax = wrap.blowupTax;
+  const insights = `<section>
+    <h2>Misses by club</h2>
+    ${
+      wrap.clubBreakdowns.length
+        ? `<table>
+      <thead><tr><th>Club</th><th>Shots</th><th>Pure</th><th>Misses</th><th>Top miss</th></tr></thead>
+      <tbody>${wrap.clubBreakdowns.map((c) => `<tr><td>${CLUB_LABEL[c.club]}</td><td>${c.shots}</td><td>${c.pureCount}</td><td>${c.missCount}</td><td>${c.dominantMiss ? MISS_LABEL[c.dominantMiss] : "—"}</td></tr>`).join("")}</tbody>
+    </table>`
+        : "<p>Mention a club in your note or edit a shot to tag it.</p>"
+    }
+    ${wrap.pureRate !== null ? `<p>${wrap.pureRate}% pure strikes among shots with an outcome.</p>` : ""}
     </section>
-
-    <section class="wrap-panel">
-      <h2>Hole-by-Hole Timeline</h2>
-      <div class="timeline-grid">${timelineHtml}</div>
+    <section><h2>Blow-up hole tax</h2>
+    ${
+      tax.holes.length
+        ? tax.holes
+            .map(
+              (h) =>
+                `<p><b>Hole ${h.hole} · ${h.score ? formatToPar(h.overPar) : "Unscored"}</b><br>${esc(h.summary)}</p>`,
+            )
+            .join("")
+        : `<p>${wrap.scoredHoles ? "No scores of triple bogey or worse." : "Pair a scorecard or enter scores to see strokes above double bogey."}</p>`
+    }
+    ${tax.taxAboveDouble ? `<p>Capping scores at double bogey saves ${tax.taxAboveDouble} strokes (${wrap.totalScore} to ${tax.scoreIfCappedAtDouble}).</p>` : ""}
     </section>
-
-    <section class="wrap-panel">
-      <div class="feed-head">
-        <h2>dandenney.com/golf Round Entry</h2>
-        <button type="button" class="btn" id="btn-copy-snippet">Copy TS snippet</button>
-      </div>
-      <pre class="code-block">${esc(wrap.golfRoundSnippet)}</pre>
-    </section>
-
-    <section class="wrap-panel">
-      <div class="feed-head">
-        <h2>Local Wrap-Up CLI (Zero Hosted API)</h2>
-        <button type="button" class="btn" id="btn-copy-cli">Copy command</button>
-      </div>
-      <p class="dim" style="margin:0;font-size:0.86rem">Export your round .zip after the 18th green, pair it with your Mad Caddie or scorecard export, and generate a local HTML report + Markdown + media folder on your machine:</p>
-      <pre class="code-block">${esc(cliCmd)}</pre>
-    </section>
-  `;
+    <section><h2>Next GOLFTEC session</h2>
+    ${wrap.sessionFocus.map((f) => `<h3>${esc(f.title)}</h3><p>${esc(f.evidence)} ${esc(f.drill)}</p>`).join("")}
+    </section>`;
+  return `<div class="log">
+    <header class="top">
+      <button class="pill" data-action="play">${icon("back")}On course</button>
+      <button class="pill" data-action="export">${icon("export")}Export</button>
+      <button class="circle" data-action="settings" aria-label="Round settings">${icon("more")}</button>
+    </header>
+    <p class="eyebrow">${demo() ? "Sample round" : "Round log"} · ${esc(round.date)}</p>
+    <h1>${roundName(round)}</h1>
+    <p>${round.holesPlayed} holes · ${countShots(wrap.totalShots)}${wrap.totalScore !== null ? ` · ${wrap.totalScore} ${wrap.toPar === null ? "through " + wrap.scoredHoles : "(" + formatToPar(wrap.toPar) + ")"}` : ""}</p>
+    <nav><button data-action="log" aria-pressed="${mode === "log"}">Shots</button><button data-action="insights" aria-pressed="${mode === "insights"}">Insights</button></nav>
+    ${
+      !entries.length
+        ? `<div class="empty"><h2>Your round starts here</h2><p>Save a shot note after your first swing. Try “7 iron, pulled left, 140 yards.”</p>
+      <button class="primary" data-action="play">Back to hole ${hole}</button>
+      <button class="pill" data-action="sample">Explore a sample round</button></div>`
+        : mode === "log"
+          ? timeline
+          : insights
+    }
+    <button class="wide" data-action="pair">${icon("plus")} Pair a scorecard</button>
+    ${round.scorecard ? `<p>Paired with ${esc(round.scorecard.source)}</p>` : ""}
+    <button class="wide" data-action="rounds">${icon("book")} My rounds</button>
+  </div>`;
 }
 
-async function hydrateMediaPlayers(): Promise<void> {
-  const slots = appEl.querySelectorAll<HTMLElement>("[data-media-slot]");
-  for (const slot of slots) {
-    const id = slot.dataset.mediaSlot;
-    if (!id) continue;
-    const shot = round.shots.find((s) => s.id === id);
-    if (!shot?.mediaFile) continue;
-    const url = await ensureMediaUrl(shot);
-    if (!url) continue;
-    slot.innerHTML =
-      shot.kind === "video"
-        ? `<video controls playsinline preload="metadata" src="${url}"></video>`
-        : `<audio controls preload="metadata" src="${url}"></audio>`;
+function render(next = mode) {
+  const resetScroll = next !== mode || next === "play";
+  toastEl.hidden = true;
+  mode = next;
+  if (sheet.open) sheet.close();
+  app.innerHTML = mode === "play" ? playView() : logView();
+  if (resetScroll) window.scrollTo(0, 0);
+}
+
+function goTo(h: number) {
+  const previous = hole;
+  hole = Math.min(round.holesPlayed, Math.max(1, h));
+  localStorage.setItem(holeKey(), String(hole));
+  render("play");
+  if (previous !== hole) {
+    app.querySelector(".stepper h1")?.classList.add(previous < hole ? "forward" : "backward");
   }
 }
 
-function bindEvents(): void {
-  if (mode === "tape") {
-    document.getElementById("btn-new-round")?.addEventListener("click", async () => {
-      round = createBlankRound(9);
-      activeHole = 1;
-      pairedScorecard = undefined;
-      await persist();
-      showToast("Started a fresh 9-hole round");
-      render();
-    });
+function openRound(record: RoundRecord) {
+  round = record;
+  localStorage.setItem(currentKey, round.id);
+  goTo(Number(localStorage.getItem(holeKey())) || round.shots.at(-1)?.hole || 1);
+}
 
-    document.getElementById("btn-load-demo")?.addEventListener("click", async () => {
-      round = createDemoRound();
-      activeHole = 1;
-      pairedScorecard = undefined;
-      await persist();
-      showToast("Loaded 9-hole Harpeth Valley demo");
-      render();
-    });
+function fitSheet() {
+  const view = window.visualViewport;
+  if (!view || view.scale !== 1) return;
+  sheet.style.setProperty("--height", view.height + "px");
+  sheet.style.setProperty("--offset", view.offsetTop + "px");
+}
+window.visualViewport?.addEventListener("resize", fitSheet);
+window.visualViewport?.addEventListener("scroll", fitSheet);
 
-    document.getElementById("input-course")?.addEventListener("input", (ev) => {
-      round.course = (ev.target as HTMLInputElement).value;
-      void persist();
-    });
+function showSheet(title: string, content: string) {
+  fitSheet();
+  sheet.innerHTML = `<div class="paper"><header><h2 id="sheet-title">${title}</h2>
+    <button class="circle" data-action="close" aria-label="Close">${icon("close")}</button></header>
+    ${content}<p role="alert" hidden></p></div>`;
+  toastEl.hidden = true;
+  if (!sheet.open) sheet.showModal();
+  sheet.querySelector<HTMLElement>("[autofocus]")?.focus({ preventScroll: true });
+}
 
-    document.getElementById("input-tees")?.addEventListener("input", (ev) => {
-      round.tees = (ev.target as HTMLInputElement).value;
-      void persist();
-    });
+function choices(values: (number | string)[], selected: number | string | null) {
+  return values.map((v) => `<option ${v === selected ? "selected" : ""}>${v}</option>`).join("");
+}
 
-    appEl.querySelectorAll<HTMLButtonElement>("[data-holes]").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        const next = Number(btn.dataset.holes) === 18 ? 18 : 9;
-        if (round.holesPlayed === next) return;
-        round.holesPlayed = next;
-        round.pars = Array.from({ length: next }, (_, i) => round.pars[i] ?? 4);
-        round.scores = Array.from({ length: next }, (_, i) => round.scores[i] ?? null);
-        if (activeHole > next) activeHole = next;
-        await persist();
-        render();
-      });
-    });
+function settings() {
+  showSheet(
+    "Round settings",
+    `<form id="settings">
+    <label>Course<input name="course" value="${esc(round.course)}" placeholder="Course name" maxlength="90"></label>
+    <div class="split">
+      <label>Tees<input name="tees" value="${esc(round.tees)}" placeholder="Optional" maxlength="40"></label>
+      <label>Holes<select name="holes">${choices([9, 18], round.holesPlayed)}</select></label>
+    </div>
+    <label class="toggle">${icon("pin")} Tag shots with GPS<input type="checkbox" name="gps" ${gpsOn() ? "checked" : ""}></label>
+    <button class="primary">Save settings</button>
+  </form>
+  <button class="wide" data-action="new">${icon("plus")} New round</button>
+  <button class="wide" data-action="rounds">${icon("book")} My rounds</button>
+  <button class="wide" data-action="export">${icon("export")} Export round</button>`,
+  );
+}
 
-    document.getElementById("btn-gps")?.addEventListener("click", () => {
-      gpsEnabled = !gpsEnabled;
-      localStorage.setItem("round-tape:gps", gpsEnabled ? "on" : "off");
-      render();
-    });
+function holeDetails() {
+  showSheet(
+    `Hole ${hole}`,
+    `<form id="hole">
+    <div class="split">
+      <label>Par<select name="par">${choices([3, 4, 5, 6], round.pars[hole - 1]!)}</select></label>
+      <label>Score<select name="score"><option value="">Unscored</option>${choices(
+        Array.from({ length: 15 }, (_, i) => i + 1),
+        round.scores[hole - 1] ?? null,
+      )}</select></label>
+    </div>
+    <button class="primary">Save hole</button>
+  </form>
+  <h3>Jump to hole</h3>
+  <div class="holes">${round.pars.map((_, i) => `<button data-hole="${i + 1}" aria-pressed="${i + 1 === hole}">${i + 1}</button>`).join("")}</div>`,
+  );
+}
 
-    document.getElementById("btn-prev-hole")?.addEventListener("click", () => {
-      if (activeHole > 1) {
-        activeHole -= 1;
-        render();
-      }
-    });
-
-    document.getElementById("btn-next-hole")?.addEventListener("click", () => {
-      if (activeHole < round.holesPlayed) {
-        activeHole += 1;
-        render();
-      }
-    });
-
-    appEl.querySelectorAll<HTMLButtonElement>("[data-hole]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const h = Number(btn.dataset.hole);
-        if (h >= 1 && h <= round.holesPlayed) {
-          activeHole = h;
-          render();
-        }
-      });
-    });
-
-    appEl.querySelectorAll<HTMLButtonElement>("[data-par]").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        round.pars[activeHole - 1] = Number(btn.dataset.par);
-        await persist();
-        render();
-      });
-    });
-
-    document.getElementById("btn-score-dec")?.addEventListener("click", async () => {
-      const idx = activeHole - 1;
-      const cur = round.scores[idx] ?? round.pars[idx] ?? 4;
-      round.scores[idx] = Math.max(1, cur - 1);
-      await persist();
-      render();
-    });
-
-    document.getElementById("btn-score-inc")?.addEventListener("click", async () => {
-      const idx = activeHole - 1;
-      const cur = round.scores[idx];
-      round.scores[idx] = cur === null || cur === undefined ? (round.pars[idx] ?? 4) : Math.min(15, cur + 1);
-      await persist();
-      render();
-    });
-
-    document.getElementById("btn-voice")?.addEventListener("click", () => {
-      void toggleVoiceCapture();
-    });
-
-    document.getElementById("btn-video")?.addEventListener("click", () => {
-      videoInput.value = "";
-      videoInput.click();
-    });
-
-    document.getElementById("btn-toggle-note")?.addEventListener("click", () => {
-      showQuickNote = !showQuickNote;
-      render();
-      if (showQuickNote) {
-        (document.getElementById("quick-note-input") as HTMLInputElement | null)?.focus();
-      }
-    });
-
-    document.getElementById("quick-note-form")?.addEventListener("submit", (ev) => {
-      ev.preventDefault();
-      const input = document.getElementById("quick-note-input") as HTMLInputElement | null;
-      if (input?.value.trim()) {
-        void addTextShot(input.value);
-      }
-    });
-
-    document.getElementById("btn-clear-tags")?.addEventListener("click", () => {
-      selectedClub = undefined;
-      selectedMiss = undefined;
-      render();
-    });
-
-    appEl.querySelectorAll<HTMLButtonElement>("[data-pre-club]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const club = btn.dataset.preClub as ClubId;
-        selectedClub = selectedClub === club ? undefined : club;
-        render();
-      });
-    });
-
-    appEl.querySelectorAll<HTMLButtonElement>("[data-pre-miss]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const miss = btn.dataset.preMiss as MissTag;
-        selectedMiss = selectedMiss === miss ? undefined : miss;
-        render();
-      });
-    });
-
-    appEl.querySelectorAll<HTMLButtonElement>("[data-filter]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        feedFilter = btn.dataset.filter === "all" ? "all" : "hole";
-        render();
-      });
-    });
-
-    appEl.querySelectorAll<HTMLButtonElement>("[data-delete-shot]").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        const id = btn.dataset.deleteShot;
-        if (!id) return;
-        round.shots = round.shots.filter((s) => s.id !== id);
-        await deleteMedia(id);
-        const url = mediaUrls.get(id);
-        if (url) {
-          URL.revokeObjectURL(url);
-          mediaUrls.delete(id);
-        }
-        await persist();
-        showToast("Deleted shot");
-        render();
-      });
-    });
-
-    appEl.querySelectorAll<HTMLTextAreaElement>("[data-edit-transcript]").forEach((ta) => {
-      ta.addEventListener("change", async () => {
-        const id = ta.dataset.editTranscript;
-        const shot = round.shots.find((s) => s.id === id);
-        if (!shot) return;
-        shot.transcript = ta.value.trim();
-        const parsed = parseShotNote(shot.transcript);
-        if (!shot.club && parsed.club) shot.club = parsed.club;
-        if (!shot.miss && parsed.miss) shot.miss = parsed.miss;
-        if (!shot.yardage && parsed.yardage) shot.yardage = parsed.yardage;
-        await persist();
-        render();
-      });
-    });
-
-    appEl.querySelectorAll<HTMLSelectElement>("[data-shot-club]").forEach((sel) => {
-      sel.addEventListener("change", async () => {
-        const shot = round.shots.find((s) => s.id === sel.dataset.shotClub);
-        if (!shot) return;
-        shot.club = (sel.value || undefined) as ClubId | undefined;
-        await persist();
-        render();
-      });
-    });
-
-    appEl.querySelectorAll<HTMLSelectElement>("[data-shot-miss]").forEach((sel) => {
-      sel.addEventListener("change", async () => {
-        const shot = round.shots.find((s) => s.id === sel.dataset.shotMiss);
-        if (!shot) return;
-        shot.miss = (sel.value || undefined) as MissTag | undefined;
-        await persist();
-        render();
-      });
-    });
-
-    void hydrateMediaPlayers();
-  } else {
-    const wrap = buildWrapUp(round, pairedScorecard);
-    const slug = slugify(wrap.course);
-    const cliCmd = `node --experimental-strip-types projects/round-tape/cli/wrap-up.ts round-tape-${wrap.date}-${slug}.zip --scorecard mad-caddie.csv`;
-
-    document.getElementById("btn-pair-scorecard")?.addEventListener("click", () => {
-      scorecardInput.value = "";
-      scorecardInput.click();
-    });
-
-    document.getElementById("btn-download-html")?.addEventListener("click", () => {
-      downloadFile(`round-wrapup-${wrap.date}-${slug}.html`, renderHtmlReport(wrap), "text/html");
-      showToast("Downloaded local HTML report");
-    });
-
-    document.getElementById("btn-copy-md")?.addEventListener("click", () => {
-      void copyText(renderMarkdownReport(wrap), "Markdown report");
-    });
-
-    document.getElementById("btn-copy-snippet")?.addEventListener("click", () => {
-      void copyText(wrap.golfRoundSnippet, "dandenney.com/golf snippet");
-    });
-
-    document.getElementById("btn-copy-cli")?.addEventListener("click", () => {
-      void copyText(cliCmd, "wrap-up CLI command");
-    });
+async function composer(shot?: ShotRecord) {
+  const text = shot ? shot.transcript : localStorage.getItem(draftKey()) || "";
+  const tags = shot
+    ? `<div class="split">
+    <label>Club<select name="club"><option value="">None</option>${CLUB_ORDER.map((c) => `<option value="${c}" ${shot.club === c ? "selected" : ""}>${CLUB_LABEL[c]}</option>`).join("")}</select></label>
+    <label>Outcome<select name="miss"><option value="">None</option>${MISS_TAGS.map((m) => `<option value="${m}" ${shot.miss === m ? "selected" : ""}>${MISS_LABEL[m]}</option>`).join("")}</select></label>
+  </div>`
+    : "";
+  showSheet(
+    `Hole ${shot?.hole ?? hole} · Shot ${shot?.shotOnHole ?? nextShotNumber(round, hole)}`,
+    `
+    <form id="note" data-id="${esc(shot?.id ?? "")}">
+      <textarea rows="3" name="text" aria-label="Shot note" enterkeyhint="done" placeholder="7 iron, pulled left, 145 yards…" ${shot ? "" : "autofocus"}>${esc(text)}</textarea>
+      ${tags || `<div class="hint">${icon("mic")}Tap the mic on your keyboard to dictate</div>`}
+      <button class="primary" ${!text.trim() && !shot ? "disabled" : ""}>${icon("check")}${shot ? "Save changes" : "Save note"}</button>
+    </form>
+    ${
+      shot
+        ? `<div id="player"></div><p class="fine">${formatClock(shot.timestamp)}${shot.gps ? ` · ${shot.gps.lat.toFixed(4)}, ${shot.gps.lng.toFixed(4)}` : ""}</p>
+      <button class="danger" data-delete="${esc(shot.id)}">Delete shot</button>`
+        : ""
+    }`,
+  );
+  const field = sheet.querySelector("textarea")!;
+  if (!shot) field.setSelectionRange(text.length, text.length);
+  field.addEventListener("input", () => {
+    sheet.querySelector<HTMLButtonElement>(".primary")!.disabled =
+      !field.value.trim() && (!shot || shot.kind === "note");
+    if (!shot) {
+      if (field.value) localStorage.setItem(draftKey(), field.value);
+      else localStorage.removeItem(draftKey());
+    }
+  });
+  field.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      field.form?.requestSubmit();
+    }
+  });
+  if (shot?.mediaFile) {
+    const player = sheet.querySelector("#player")!;
+    const file = await getMedia(shot.id);
+    if (!sheet.open || !player.isConnected) return;
+    if (!file) {
+      player.textContent = "Clip unavailable on this device.";
+      return;
+    }
+    mediaUrl = URL.createObjectURL(file);
+    const media = document.createElement(shot.kind === "video" ? "video" : "audio");
+    media.controls = true;
+    media.setAttribute("playsinline", "");
+    media.src = mediaUrl;
+    player.append(media);
   }
 }
 
-function render(): void {
-  appEl.innerHTML = mode === "tape" ? renderTapeView() : renderWrapUpView();
-  bindEvents();
-}
-
-tabTapeBtn.addEventListener("click", () => setMode("tape"));
-tabWrapupBtn.addEventListener("click", () => setMode("wrapup"));
-exportBtn.addEventListener("click", () => void exportRoundZip());
-
-videoInput.addEventListener("change", () => {
-  const file = videoInput.files?.[0];
-  if (file) void handleVideoPicked(file);
+sheet.addEventListener("close", () => {
+  if (sheet.open) return;
+  const label = app.querySelector(".add span");
+  if (label) label.textContent = localStorage.getItem(draftKey())?.trim() ? "Resume note" : "Add shot note";
+  sheet.replaceChildren();
+  if (mediaUrl) URL.revokeObjectURL(mediaUrl);
+  mediaUrl = undefined;
+  if (mode === "play") window.scrollTo(0, 0);
 });
 
-scorecardInput.addEventListener("change", async () => {
-  const file = scorecardInput.files?.[0];
-  if (!file) return;
-  try {
-    const text = await file.text();
-    const card = parseScorecard(text, file.name);
-    pairedScorecard = card;
-    round = mergeScorecard(round, card);
-    await persist();
-    showToast(`Paired ${card.holes.length} holes from ${file.name}`);
-    render();
-  } catch (err) {
-    showToast(err instanceof Error ? err.message : "Could not parse scorecard file.");
-  }
-});
+function exportMenu() {
+  showSheet(
+    "Export round",
+    `<p>${roundName(round)} · ${countShots(round.shots.length)}</p>
+    <button class="primary" data-action="zip">${icon("export")} Download round ZIP</button>
+    <p class="fine">Includes notes and media for the local wrap-up tool. Pair a Mad Caddie CSV or JSON scorecard for scoring insights.</p>
+    <button class="wide" data-action="pair">Pair a scorecard</button>
+    <button class="wide" data-action="html">Download HTML report (no clips)</button>
+    <button class="wide" data-action="md">Copy Markdown</button>
+    <button class="wide" data-action="snippet">Copy golf entry</button>
+    <button class="wide" data-action="cli">Copy wrap-up command</button>`,
+  );
+}
 
-async function init(): Promise<void> {
-  if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("/sw.js").catch(() => {
-      // ignore SW registration failure in unsupported contexts
-    });
-  }
-
+async function rounds() {
   const saved = await listRounds();
-  if (saved[0]) {
-    round = saved[0];
-    const maxHole = Math.max(1, ...round.shots.map((s) => s.hole));
-    activeHole = Math.min(round.holesPlayed, maxHole);
-  } else {
-    round = createDemoRound();
-    activeHole = 1;
-    await saveRound(round);
-  }
+  showSheet(
+    "My rounds",
+    `<button class="primary" data-action="new">${icon("plus")} New round</button>
+    ${saved
+      .map(
+        (
+          r,
+        ) => `<button class="wide" data-round="${esc(r.id)}"><span>${r.id.startsWith("demo-") ? "Sample · " : ""}${roundName(r)}
+    <small>${esc(r.date)} · ${countShots(r.shots.length)}</small></span>${icon(r.id === round.id ? "check" : "right")}</button>`,
+      )
+      .join("")}
+    <button class="wide" data-action="sample">Explore a sample round</button>`,
+  );
+}
 
+async function commit(next: RoundRecord, media?: Parameters<typeof saveRound>[1]) {
+  next.updatedAt = new Date().toISOString();
+  await saveRound(next, media);
+  round = next;
+}
+
+async function capture(text: string, file?: File) {
+  const shot = newShot(round, hole, text);
+  if (file) {
+    shot.kind = "video";
+    shot.mediaFile = `media/h${hole}-s${shot.shotOnHole}-${shot.id}.${extForMediaFile(file)}`;
+    shot.mediaSize = file.size;
+    shot.mediaType = file.type || "video/mp4";
+  }
+  const location = gpsOn() ? getOptionalGps() : undefined;
+  await commit({ ...round, shots: [...round.shots, shot] }, file ? { id: shot.id, file } : undefined);
+  if (!file) localStorage.removeItem(draftKey());
+  render();
+  const confirmation = app.querySelector(".last");
+  confirmation?.classList.add("saved");
+  confirmation?.setAttribute("aria-label", `Saved shot ${shot.shotOnHole}. Edit ${shotText(shot)}`);
+  // The note is durable before location resolves, even if the phone locks.
+  const id = round.id;
+  void location
+    ?.then(async (gps) => {
+      if (!gps) return;
+      if (round.id === id) {
+        const entry = round.shots.find((s) => s.id === shot.id);
+        if (entry) entry.gps = gps;
+      }
+      await attachGps(id, shot.id, gps);
+    })
+    .catch(() => showToast("Shot saved without GPS"));
+}
+
+async function submit(form: HTMLFormElement) {
+  const data = new FormData(form);
+  const value = (key: string) => String(data.get(key) || "").trim();
+  if (form.id === "note") {
+    const text = value("text");
+    const shot = round.shots.find((s) => s.id === form.dataset.id);
+    if (!text && (!shot || shot.kind === "note")) return;
+    if (!shot) return capture(text);
+    const edited = editShot(
+      shot,
+      text,
+      (value("club") as ClubId) || undefined,
+      (value("miss") as MissTag) || undefined,
+    );
+    await commit({ ...round, shots: round.shots.map((s) => (s === shot ? edited : s)) });
+  } else if (form.id === "settings") {
+    const next = resizeRound(round, value("holes") === "18" ? 18 : 9);
+    await commit({ ...next, course: value("course"), tees: value("tees") });
+    localStorage.setItem("round-tape:gps", data.has("gps") ? "on" : "off");
+    hole = Math.min(hole, round.holesPlayed);
+    localStorage.setItem(holeKey(), String(hole));
+  } else if (form.id === "hole") {
+    const next = structuredClone(round);
+    next.pars[hole - 1] = Number(value("par"));
+    next.scores[hole - 1] = Number(value("score")) || null;
+    const paired = next.scorecard?.holes.find((h) => h.hole === hole);
+    if (paired) {
+      paired.par = next.pars[hole - 1];
+      paired.score = next.scores[hole - 1] ?? undefined;
+    }
+    await commit(next);
+  }
   render();
 }
 
-void init();
+async function handleButton(button: HTMLButtonElement) {
+  const d = button.dataset;
+  if (d.hole) return goTo(Number(d.hole));
+  if (d.edit) return composer(round.shots.find((s) => s.id === d.edit));
+  if (d.delete) {
+    if (!confirm("Delete this shot and any attached media?")) return;
+    const shots = round.shots.filter((s) => s.id !== d.delete);
+    await commit({ ...round, shots }, { id: d.delete });
+    render();
+    return;
+  }
+  if (d.round) {
+    const saved = (await listRounds()).find((r) => r.id === d.round);
+    if (saved) openRound(saved);
+    return;
+  }
+  switch (d.action) {
+    case "play":
+    case "log":
+    case "insights":
+      return render(d.action);
+    case "close":
+      return sheet.close();
+    case "settings":
+      return settings();
+    case "hole":
+      return holeDetails();
+    case "note":
+      return composer();
+    case "rounds":
+      return rounds();
+    case "new": {
+      const fresh = blankRound();
+      await saveRound(fresh);
+      openRound(fresh);
+      return;
+    }
+    case "sample": {
+      const sample = createDemoRound();
+      const saved = (await listRounds()).find((r) => r.id === sample.id);
+      if (!saved) await saveRound(sample);
+      openRound(saved ?? sample);
+      return render("log");
+    }
+    case "video":
+      video.value = "";
+      return video.click();
+    case "pair":
+      scorecard.value = "";
+      return scorecard.click();
+    case "export":
+      return exportMenu();
+    case "zip":
+      sheet.close();
+      return exportRoundZip(round);
+    case "cli":
+    case "html":
+    case "md":
+    case "snippet": {
+      const wrap = buildWrapUp(round, round.scorecard);
+      const name = `${round.date}-${slugify(round.course)}`;
+      sheet.close();
+      if (d.action === "html") {
+        // Standalone browser reports have no sibling media directory.
+        for (const h of wrap.holes) h.shots = h.shots.map((s) => ({ ...s, mediaFile: undefined }));
+        return downloadFile(`round-wrapup-${name}.html`, renderHtmlReport(wrap), "text/html");
+      }
+      if (d.action === "md") return copyText(renderMarkdownReport(wrap), "Markdown");
+      if (d.action === "snippet") return copyText(wrap.golfRoundSnippet, "golf entry");
+      return copyText(
+        `node --experimental-strip-types projects/round-tape/cli/wrap-up.ts round-tape-${name}.zip --scorecard mad-caddie.csv`,
+        "wrap-up command",
+      );
+    }
+  }
+}
+
+async function run(work: () => Promise<void>) {
+  if (busy) return;
+  busy = true;
+  try {
+    await work();
+  } catch (error) {
+    const message =
+      error instanceof Error && !(error instanceof DOMException)
+        ? error.message
+        : "Couldn’t save. Check device storage and try again.";
+    const alert = sheet.querySelector<HTMLElement>("[role=alert]");
+    if (sheet.open && alert) {
+      alert.textContent = message;
+      alert.hidden = false;
+    } else showToast(message);
+  } finally {
+    busy = false;
+  }
+}
+
+// Leave browser edge gestures, controls, and vertical scrolling alone.
+let swipeStart: { x: number; y: number } | undefined;
+app.addEventListener(
+  "touchstart",
+  (event) => {
+    swipeStart = undefined;
+    const finger = event.touches[0];
+    if (!finger || event.touches.length !== 1 || mode !== "play") return;
+    if ((event.target as Element).closest("button, header, .dock")) return;
+    if (finger.clientX < 32 || finger.clientX > window.innerWidth - 32) return;
+    swipeStart = { x: finger.clientX, y: finger.clientY };
+  },
+  { passive: true },
+);
+app.addEventListener(
+  "touchend",
+  (event) => {
+    const start = swipeStart;
+    swipeStart = undefined;
+    const finger = event.changedTouches[0];
+    if (!start || !finger || busy || sheet.open || mode !== "play") return;
+    const dx = finger.clientX - start.x;
+    const dy = finger.clientY - start.y;
+    if (Math.abs(dx) >= 80 && Math.abs(dx) > 2 * Math.abs(dy)) {
+      goTo(hole + (dx < 0 ? 1 : -1));
+    }
+  },
+  { passive: true },
+);
+
+document.addEventListener("click", (event) => {
+  const button = (event.target as Element).closest("button");
+  if (button && !button.form) void run(() => handleButton(button));
+  if (event.target === sheet && !busy) sheet.close();
+});
+sheet.addEventListener("submit", (event) => {
+  event.preventDefault();
+  void run(() => submit(event.target as HTMLFormElement));
+});
+video.addEventListener("change", () => {
+  const file = video.files?.[0];
+  if (file) void run(() => capture("", file));
+});
+scorecard.addEventListener("change", () => {
+  const file = scorecard.files?.[0];
+  if (!file) return;
+  void run(async () => {
+    const card = parseScorecard(await file.text(), file.name);
+    if (!card.holes.length) throw new Error("No holes found. Choose a scorecard CSV or JSON file.");
+    await commit({ ...mergeScorecard(round, card), scorecard: card });
+    render("insights");
+    showToast(`Paired ${card.holes.length} holes`);
+  });
+});
+
+async function init() {
+  if ("serviceWorker" in navigator && import.meta.env.PROD) {
+    navigator.serviceWorker
+      .register("/sw.js")
+      .catch(() => showToast("Offline installation failed. Reopen with a connection."));
+  }
+  const saved = await listRounds();
+  const selected =
+    saved.find((r) => r.id === localStorage.getItem(currentKey)) ??
+    saved.find((r) => !r.id.startsWith("demo-"));
+  const initial = selected ?? blankRound();
+  if (!selected) await saveRound(initial);
+  openRound(initial);
+}
+
+void init().catch(() => {
+  app.innerHTML =
+    '<section class="log"><h1>Storage unavailable</h1><p>Allow site storage and reopen Pin High to save notes on this device.</p></section>';
+});

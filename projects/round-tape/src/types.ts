@@ -33,9 +33,6 @@ export const CLUB_ORDER: readonly ClubId[] = [
   "putter",
 ];
 
-/** Clubs shown in the quick-tag bar (skips putter by default per on-course full-shot flow). */
-export const FULL_SHOT_CLUBS: readonly ClubId[] = CLUB_ORDER.filter((c) => c !== "putter");
-
 export const CLUB_SHORT: Record<ClubId, string> = {
   driver: "DR",
   "3w": "3W",
@@ -159,6 +156,7 @@ export interface RoundRecord {
   pars: number[];
   scores: (number | null)[];
   notes: string;
+  scorecard?: ScorecardImport;
   createdAt: string;
   updatedAt: string;
   shots: ShotRecord[];

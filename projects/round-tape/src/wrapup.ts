@@ -33,7 +33,7 @@ function buildGolfRoundSnippet(wrap: Omit<RoundWrapUp, "golfRoundSnippet">): str
     lines.push(`  tees: "${wrap.tees}",`);
   }
   lines.push(`  par: ${wrap.totalPar},`);
-  if (wrap.totalScore !== null) {
+  if (scoredAll) {
     lines.push(`  score: ${wrap.totalScore},`);
   }
   if (holeScores) {
@@ -42,7 +42,7 @@ function buildGolfRoundSnippet(wrap: Omit<RoundWrapUp, "golfRoundSnippet">): str
   if (wrap.girHit !== null && wrap.girOf !== null) {
     lines.push(`  gir: { hit: ${wrap.girHit}, of: ${wrap.girOf} },`);
   }
-  const topFocus = wrap.sessionFocus[0]?.title ?? `${wrap.totalShots} full shots taped`;
+  const topFocus = wrap.sessionFocus[0]?.title ?? `${wrap.totalShots} full shots logged`;
   lines.push(`  note: "${topFocus.replace(/"/g, '\\"')}.",`);
   lines.push("},");
   return lines.join("\n");
@@ -90,7 +90,7 @@ function buildSessionFocus(
     };
     recs.push({
       title: `${CLUB_LABEL[worstClub.club]}: quiet the ${phraseByMiss[worstClub.dominantMiss]}`,
-      evidence: `${worstClub.missCount} of ${worstClub.shots} taped ${CLUB_LABEL[worstClub.club]} shots missed (${missCount}× ${missName}).`,
+      evidence: `${worstClub.missCount} of ${worstClub.shots} logged ${CLUB_LABEL[worstClub.club]} shots missed (${missCount}× ${missName}).`,
       drill: drillByMiss[worstClub.dominantMiss],
     });
   }
@@ -120,7 +120,7 @@ function buildSessionFocus(
       evidence:
         blowups.length > 0
           ? `${blowups.length} blow-up hole${blowups.length === 1 ? "" : "s"} (${holeList}) added ${tax > 0 ? `${tax} strokes above double bogey` : `${penaltyCount} penalties`}.`
-          : `${penaltyCount} penalty strokes recorded on tape.`,
+          : `${penaltyCount} penalty strokes recorded.`,
       drill: "Practice a dedicated punch-out / safe-club recovery shot so one bad swing never compounds into a triple.",
     });
   }
@@ -130,8 +130,8 @@ function buildSessionFocus(
       title: totalShots > 0 ? "Keep building the shot sample" : "Record full shots on the course",
       evidence:
         totalShots > 0
-          ? `${totalShots} shots taped with no single miss pattern dominating yet.`
-          : "No shots taped yet in this round.",
+          ? `${totalShots} shots logged with no single miss pattern dominating yet.`
+          : "No shots logged yet in this round.",
       drill: "Tag club + miss after each full swing to surface reliable trends over 2–3 rounds.",
     });
   }
@@ -190,9 +190,6 @@ export function buildWrapUp(round: RoundRecord, scorecard?: ScorecardImport): Ro
     if (toPar !== null && toPar >= 3) {
       isBlowup = true;
       blowupReason = `+${toPar} (${score} on par ${par})`;
-    } else if (toPar === null && (holePenalties > 0 || holeShots.length >= 4)) {
-      isBlowup = true;
-      blowupReason = holePenalties > 0 ? `${holePenalties} penalty` : `${holeShots.length} full shots taped`;
     }
 
     if (isBlowup) {

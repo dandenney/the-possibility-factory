@@ -25,22 +25,22 @@ const CLUB_PATTERNS: readonly [ClubId, RegExp][] = [
 ];
 
 const MISS_PATTERNS: readonly [MissTag, RegExp][] = [
-  ["penalty", /\b(ob|out\s+of\s+bounds|water|pond|hazard|lost\s+ball|penalty|drop|re-?tee)\b/i],
+  ["penalty", /\b(ob|out\s+of\s+bounds|water|pond|hazard|lost\s+ball|penalty|drop|re\s*tee)\b/i],
   ["fat", /\b(fat|chunk(?:ed|y)?|heavy|duff(?:ed)?|behind\s+it|stuck\s+in\s+the\s+turf)\b/i],
   ["thin", /\b(thin(?:ned)?|blade(?:d)?|skull(?:ed)?|top(?:ped)?|worm\s*burner)\b/i],
   ["slice", /\b(slice(?:d)?|leak(?:ed|ing)?\s+right|faded?\s+(?:hard\s+)?right|banana|way\s+right|blocked?\s+right)\b/i],
-  ["hook", /\b(hook(?:ed)?|snap\s*hook|duck\s*hook|over-?drew|way\s+left)\b/i],
+  ["hook", /\b(hook(?:ed)?|snap\s*hook|duck\s*hook|over\s*drew|way\s+left)\b/i],
   ["pull", /\b(pull(?:ed)?(?:\s+left)?|yank(?:ed)?\s+left|tugged?\s+left)\b/i],
   ["push", /\b(push(?:ed)?(?:\s+right)?|block(?:ed)?)\b/i],
-  ["short", /\b(came\s+up\s+short|left\s+it\s+short|short\s+of\s+the\s+green|short\s+bunker|under-?clubbed)\b/i],
-  ["long", /\b(over\s+the\s+green|flew\s+the\s+green|too\s+long|airmailed|back\s+edge|over-?clubbed)\b/i],
+  ["short", /\b(came\s+up\s+short|left\s+it\s+short|short\s+of\s+the\s+green|short\s+bunker|under\s*clubbed)\b/i],
+  ["long", /\b(over\s+the\s+green|flew\s+the\s+green|too\s+long|airmailed|back\s+edge|over\s*clubbed)\b/i],
   ["pure", /\b(pure(?:d)?|flush(?:ed)?|striped?|piped?|dart|pured|center\s+of\s+the\s+green|pin\s*high|clean\s+strike|middle\s+of\s+the\s+fairway|on\s+the\s+green|gimme)\b/i],
 ];
 
 const YARDAGE_PATTERN = /\b(\d{2,3})\s*(?:yards?|yds?|y)\b/i;
 
 export function parseShotNote(text: string): ParsedShotNote {
-  const clean = text.trim();
+  const clean = text.trim().replace(/[-‑–]/g, " ");
   if (!clean) return {};
 
   const result: ParsedShotNote = {};

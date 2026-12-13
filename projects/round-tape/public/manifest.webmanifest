@@ -1,13 +1,13 @@
 {
-  "name": "Round Tape",
-  "short_name": "Round Tape",
-  "description": "Offline-first on-course golf voice & video shot journal with ZIP export.",
+  "name": "Pin High",
+  "short_name": "Pin High",
+  "description": "Offline-first on-course golf notes & video shot journal with ZIP export.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0b0e12",
-  "theme_color": "#0b0e12",
+  "background_color": "#fbedcf",
+  "theme_color": "#fbedcf",
   "icons": [
     {
       "src": "/icon.svg",

@@ -1,3 +1,4 @@
+import { blankRound, editShot, newShot, resizeRound } from "./journal.ts";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -63,12 +64,9 @@ describe("zip archive", () => {
 
 describe("scorecard parser", () => {
   it("parses Mad Caddie style CSV with GIR and putts", () => {
-    const csv = [
-      "Hole,Par,Score,Putts,GIR,Penalties",
-      "1,3,6,2,No,0",
-      "2,3,4,2,No,0",
-      "3,3,3,2,Yes,0",
-    ].join("\n");
+    const csv = ["Hole,Par,Score,Putts,GIR,Penalties", "1,3,6,2,No,0", "2,3,4,2,No,0", "3,3,3,2,Yes,0"].join(
+      "\n",
+    );
 
     const card = parseScorecard(csv, "mad-caddie.csv");
     expect(card.holes).toHaveLength(3);
@@ -147,4 +145,61 @@ describe("round wrap-up engine and reports", () => {
       rmSync(tmp, { recursive: true, force: true });
     }
   });
+});
+
+describe("on-course journal", () => {
+  it("logs keyboard dictation as a text-only shot and carries it through the report", () => {
+    const round = blankRound();
+    const shot = newShot(round, 1, "  Seven-iron, pulled left, 145 yards.  ");
+    expect(shot).toMatchObject({
+      kind: "note",
+      transcript: "Seven-iron, pulled left, 145 yards.",
+      hole: 1,
+      shotOnHole: 1,
+      club: "7i",
+      miss: "pull",
+      yardage: 145,
+    });
+    expect(shot.mediaFile).toBeUndefined();
+    round.shots.push(shot);
+    const report = buildWrapUp(round);
+    expect(report).toMatchObject({ noteCount: 1, voiceCount: 0, videoCount: 0 });
+    expect(renderMarkdownReport(report)).toContain("1 text");
+    expect(renderHtmlReport(report)).toContain(shot.transcript);
+  });
+
+  it("re-parses corrected dictation while keeping intentional overrides", () => {
+    const shot = newShot(blankRound(), 1, "Driver hooked, 210 yards");
+    expect(editShot(shot, "5 wood, thin, 190 yards", "driver", "hook")).toMatchObject({
+      club: "5w",
+      miss: "thin",
+      yardage: 190,
+    });
+    expect(editShot(shot, "Driver, pushed", "3w", "push")).toMatchObject({
+      club: "3w",
+      miss: "push",
+      yardage: undefined,
+    });
+  });
+
+  it("avoids duplicate shot numbers after deletion and protects the back nine", () => {
+    const round = resizeRound(blankRound(), 18);
+    round.shots.push(newShot(round, 12, "Driver"));
+    round.shots.push(newShot(round, 12, "Sand wedge"));
+    round.shots.shift();
+    expect(newShot(round, 12, "Lob wedge").shotOnHole).toBe(3);
+    expect(newShot(round, 13, "Driver").shotOnHole).toBe(1);
+    expect(() => resizeRound(round, 9)).toThrow("back nine");
+  });
+});
+
+it("keeps unscored notes separate from the blow-up tax and labels partial scores", () => {
+  const round = blankRound();
+  round.scores[0] = 5;
+  round.shots.push(newShot(round, 2, "Driver into the water"));
+  const wrap = buildWrapUp(round);
+  expect(wrap.penaltyCount).toBe(1);
+  expect(wrap.blowupTax.holes).toHaveLength(0);
+  expect(wrap.golfRoundSnippet).not.toContain("score: 5");
+  expect(renderMarkdownReport(wrap)).toContain("1 scored hole");
 });

@@ -48,7 +48,7 @@ export function runWrapUp(opts: WrapUpCliOptions): WrapUpCliResult {
     throw new Error("manifest.json is not a valid round-tape/v1 archive.");
   }
 
-  let scorecard: ScorecardImport | undefined;
+  let scorecard: ScorecardImport | undefined = round.scorecard;
   if (opts.scorecardPath) {
     const rawCard = readFileSync(opts.scorecardPath, "utf8");
     scorecard = parseScorecard(rawCard, basename(opts.scorecardPath));
@@ -125,7 +125,7 @@ if (isMain) {
   if (parsed === "help") {
     console.log(
       [
-        "Round Tape Local Wrap-Up CLI (zero hosted API calls)",
+        "Pin High Local Wrap-Up CLI (zero hosted API calls)",
         "",
         "Usage:",
         "  node --experimental-strip-types cli/wrap-up.ts <round-tape.zip> [--scorecard <csv|json>] [--out <dir>]",
@@ -143,8 +143,10 @@ if (isMain) {
   try {
     const result = runWrapUp(parsed);
     const scoreStr =
-      result.totalScore !== null ? `${result.totalScore} (${formatToPar(result.toPar)})` : "unscored";
-    console.log(`Round Tape wrap-up ready: ${result.course} (${result.date}) · ${scoreStr}`);
+      result.totalScore !== null
+        ? `${result.totalScore} (${result.toPar === null ? "partial" : formatToPar(result.toPar)})`
+        : "unscored";
+    console.log(`Pin High wrap-up ready: ${result.course} (${result.date}) · ${scoreStr}`);
     if (result.taxAboveDouble > 0) {
       console.log(`Blow-up hole tax (> double bogey): -${result.taxAboveDouble} strokes`);
     }
