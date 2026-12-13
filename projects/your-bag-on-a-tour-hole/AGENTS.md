@@ -1,6 +1,6 @@
 # AGENTS.md
 
-`your-bag-on-a-tour-hole` is a static Vite + TypeScript app (Node 22.12+; runtime dependencies are only the two Fontsource fonts). It lives in the factory repo but must not import from `apps/` or `packages/`; it has its own pnpm root and lockfile.
+`your-bag-on-a-tour-hole` is a static Vite + TypeScript app (Node 22.12+; Libre Caslon Display is served locally). It lives in the factory repo but must not import from `apps/` or `packages/`; it has its own pnpm root and lockfile.
 
 ## Commands (run from this directory)
 
@@ -14,10 +14,10 @@
 - `src/holes.ts`: real PGA and Korn Ferry Tour hole definitions (par, yardage, fairway corridor, water/bunker polygons, green contour, pin, layup targets) and pure geometry helpers (`surfaceAt()`). No DOM.
 - `src/bag.ts`: club model, amateur presets, PGA/Korn Ferry Tour pro baselines, Stock Yardage v1 JSON importer, SkyTrak CSV importer, and URL hash state encode/decode. No DOM.
 - `src/sim.ts`: deterministic seeded Mulberry32 PRNG, 100-play shot-by-shot Monte Carlo hole simulator, Broadie-style expected strokes baseline, and tee-to-green Strokes Gained separation breakdown. No DOM.
-- `src/map.ts`: top-down SVG hole map renderer overlaying amateur and tour pro landing clouds, green-box spread ellipses, and sample tracer arcs.
-- `src/main.ts`: interactive Ball Flight UI (hole selector, pro baseline toggle, shot filter, re-sim, share link, inline bag editor, and local JSON/CSV file import).
-- `src/style.css`: Ball Flight dark bay styling matching `dandenney.com/golf` and `projects/stock-yardage`.
-- `public/og.png`: social preview card (1200x630) rendered from the live site.
+- `src/map.ts`: animated SVG shot overlays on illustrated courses in public/. The 1000-unit viewBox uses src/projection.ts for landmarks and shots.
+- `src/main.ts`: interactive Tour Flight UI (hole selector, pro baseline toggle, shot filter, re-sim, share link, inline bag editor, and local JSON/CSV file import).
+- `src/style.css`: Tour Flight responsive course, score and dialog layouts.
+- `public/og.png`: social preview card (1200x630) illustrating the default Simmons Bank simulation.
 
 ## Rules
 

@@ -2,16 +2,31 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0b0e12" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#092c25" />
     <meta name="color-scheme" content="dark" />
-    <title>Your Bag on a Tour Hole: Amateur vs. Tour Pro Dispersion Simulator</title>
-    <meta name="description" content="Drop your real carry distances and green-box spread onto a real PGA or Korn Ferry Tour hole and simulate 100 plays side by side against a tour pro to see where the strokes separate." />
-    <meta property="og:title" content="Your Bag on a Tour Hole" />
-    <meta property="og:description" content="Simulate 100 plays with your real carry distances and green-box spread against a PGA or Korn Ferry Tour pro on six real tour holes." />
+    <title>Tour Flight | Your Bag on a Tour Hole</title>
+    <meta
+      name="description"
+      content="Drop your real carry distances and green-box spread onto a real PGA or Korn Ferry Tour hole and simulate 100 plays side by side against a tour pro to see where the strokes separate."
+    />
+    <meta property="og:title" content="Tour Flight | Your Bag on a Tour Hole" />
+    <meta
+      property="og:description"
+      content="Simulate 100 plays with your real carry distances and green-box spread against a PGA or Korn Ferry Tour pro on six real tour holes."
+    />
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://your-bag-on-a-tour-hole.netlify.app/" />
-    <meta property="og:image" content="https://your-bag-on-a-tour-hole.netlify.app/og.png" />
+    <meta
+      property="og:url"
+      content="https://your-bag-on-a-tour-hole.netlify.app/"
+    />
+    <meta
+      property="og:image"
+      content="https://your-bag-on-a-tour-hole.netlify.app/og.png"
+    />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -19,27 +34,38 @@
   </head>
   <body>
     <header class="top">
-      <div class="brand-wrap">
-        <a class="brand" href="#top" aria-label="Your Bag on a Tour Hole">
-          <svg class="brand-mark" viewBox="0 0 28 16" aria-hidden="true">
-            <path d="M1 15 C 7 -2, 17 -2, 23 9" />
-            <circle cx="24.5" cy="11.5" r="2.5" />
-          </svg>
-          <span>Your Bag on a Tour Hole</span>
-        </a>
-      </div>
-      <div class="top-actions">
-        <div class="seg seg-sm" id="tour-toggle" role="group" aria-label="Tour pro baseline"></div>
-        <button type="button" class="btn btn-primary" id="btn-resim">Re-sim 100</button>
-        <button type="button" class="btn" id="btn-share">Share</button>
+      <div class="brand"><img src="/icon.svg" alt="" />Tour Flight</div>
+      <nav aria-label="Tour holes">
+        <button
+          data-step="-1"
+          aria-label="Previous hole"
+          data-icon="left"
+        ></button>
+        <button data-open="holes">Choose hole <i data-icon="down"></i></button>
+        <button data-step="1" aria-label="Next hole" data-icon="right"></button>
+      </nav>
+      <div class="actions">
+        <button data-open="bag"><i data-icon="bag"></i>My bag</button>
+        <button id="btn-share" aria-label="Share link">
+          <i data-icon="share"></i><span>Share</span>
+        </button>
       </div>
     </header>
-
-    <nav class="hole-strip-wrap" aria-label="Tour holes">
-      <div class="hole-strip" id="hole-strip"></div>
-    </nav>
-
-    <main class="stage" id="stage"></main>
+    <dialog id="holes" aria-label="Choose a hole">
+      <div class="dialog-top">
+        <h2>Choose a hole</h2>
+        <button data-close aria-label="Close" data-icon="close"></button>
+      </div>
+      <div id="hole-strip"></div>
+    </dialog>
+    <dialog id="tour" aria-label="Tour pro baseline">
+      <div class="dialog-top">
+        <h2>Compare against</h2>
+        <button data-close aria-label="Close" data-icon="close"></button>
+      </div>
+      <div class="seg" id="tour-toggle"></div>
+    </dialog>
+    <main id="stage"></main>
 
     <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
     <script type="module" src="/src/main.ts"></script>

@@ -1,10 +1,5 @@
-import "@fontsource/ibm-plex-mono/500.css";
-import "@fontsource/ibm-plex-mono/600.css";
-import "@fontsource/ibm-plex-mono/700.css";
-import "@fontsource/space-grotesk/400.css";
-import "@fontsource/space-grotesk/500.css";
-import "@fontsource/space-grotesk/600.css";
-import "@fontsource/space-grotesk/700.css";
+import { escapeText } from "./escape.ts";
+import { icon } from "./icons.ts";
 import "./style.css";
 
 import {
@@ -42,7 +37,9 @@ const initialHole = getHole(initialHash.hole ?? HOLES[0]!.id);
 const state: AppState = {
   holeId: initialHole.id,
   presetId: initialPreset,
-  tourId: initialHash.tour ?? (initialHole.tour === "Korn Ferry Tour" ? "kft" : "pga"),
+  tourId:
+    initialHash.tour ??
+    (initialHole.tour === "Korn Ferry Tour" ? "kft" : "pga"),
   seed: initialHash.seed ?? 205,
   amateurBag: getPreset(initialPreset),
   importedPlayers: [],
@@ -56,6 +53,7 @@ const state: AppState = {
     showAmateur: true,
     showPro: true,
     showBoxes: true,
+    showYardage: false,
   },
 };
 
@@ -63,7 +61,6 @@ const $tourToggle = document.getElementById("tour-toggle")!;
 const $holeStrip = document.getElementById("hole-strip")!;
 const $stage = document.getElementById("stage")!;
 const $toast = document.getElementById("toast")!;
-const $btnResim = document.getElementById("btn-resim")!;
 const $btnShare = document.getElementById("btn-share")!;
 
 let toastTimer: number | undefined;
@@ -109,16 +106,21 @@ function renderHeaderControls() {
   $holeStrip.innerHTML = HOLES.map(
     (h) => `
       <button type="button" class="hole-pill" data-hole="${h.id}" aria-pressed="${state.holeId === h.id}">
-        <span class="hole-pill-name">${h.name}</span>
+        <img alt="" src="/${h.id}.webp" loading="lazy"/><span class="hole-pill-name">${h.name}</span>
         <span class="hole-pill-meta">Par ${h.par} · ${h.yards}y · ${h.tour === "Korn Ferry Tour" ? "KFT" : "PGA"}</span>
       </button>
     `,
   ).join("");
 }
 
-function renderDistBar(label: string, d: { birdieOrBetter: number; par: number; bogey: number; doublePlus: number }): string {
+function renderDistBar(
+  label: string,
+  d: { birdieOrBetter: number; par: number; bogey: number; doublePlus: number },
+): string {
   const seg = (n: number, cls: string) =>
-    n > 0 ? `<div class="dist-seg ${cls}" style="width:${n}%">${n >= 10 ? `${n}%` : ""}</div>` : "";
+    n > 0
+      ? `<div class="dist-seg ${cls}" title="${n}%" style="width:${n}%">${n >= 10 ? `${n}%` : ""}</div>`
+      : "";
   return `
     <div class="dist-row">
       <span class="dist-who">${label}</span>
@@ -139,7 +141,13 @@ function renderStage() {
   const { amateur: am, pro, separation: sep } = report;
 
   // Scale separation bars relative to the largest absolute phase delta
-  const maxSep = Math.max(0.25, Math.abs(sep.ott), Math.abs(sep.app), Math.abs(sep.arg), Math.abs(sep.putt));
+  const maxSep = Math.max(
+    0.25,
+    Math.abs(sep.ott),
+    Math.abs(sep.app),
+    Math.abs(sep.arg),
+    Math.abs(sep.putt),
+  );
   const sepRows: Array<{ label: string; val: number }> = [
     ...(hole.par !== 3 ? [{ label: "Off the Tee", val: sep.ott }] : []),
     { label: "Approach", val: sep.app },
@@ -148,84 +156,76 @@ function renderStage() {
   ];
 
   const filterButtons: Array<{ id: MapShotFilter; label: string }> = [
-    { id: "tee", label: "Tee" },
-    { id: "approach", label: "Approach" },
+    { id: "tee", label: "Tee shots" },
+    ...(hole.par === 3 ? [] : [{ id: "approach" as const, label: "Approach" }]),
     { id: "all", label: "All shots" },
   ];
 
+  const proLabel = state.tourId === "kft" ? "Korn Ferry Pro" : "PGA Tour Pro";
+  const score = (
+    side: string,
+    label: string,
+    value: number,
+    par: number,
+    id: string,
+  ) => `
+   <button class="score ${side}" data-open="${id}" aria-label="${label}, ${value.toFixed(2)} strokes, change ${id}">
+   <span><i class="dot"></i>${label} ${icon("down")}</span>
+   <strong>${value.toFixed(2)}</strong><small>${fmtToPar(par)} to par</small></button>`;
+  const openDialog = $stage.querySelector<HTMLDialogElement>("dialog[open]");
+  const scroll = openDialog?.scrollTop;
+  const focus = document.activeElement;
   $stage.innerHTML = `
-    <section class="map-col" aria-label="Hole dispersion map">
-      <div class="hole-head">
-        <h1>${hole.name}</h1>
-        <div class="hole-meta-line">
-          <span>${hole.course}</span>
-          <span>Par ${hole.par} · ${hole.yards} yds</span>
-          <span>${hole.tour}</span>
-        </div>
-        <p class="hole-note">${hole.broadcastNote}</p>
-      </div>
-
-      <div class="map-toolbar">
-        <div class="seg seg-sm" role="group" aria-label="Shot phase filter">
-          ${filterButtons
-            .map(
-              (b) =>
-                `<button type="button" data-filter="${b.id}" aria-pressed="${state.mapOpts.filter === b.id}">${b.label}</button>`,
-            )
-            .join("")}
-        </div>
-        <div class="layer-toggles">
-          <button type="button" class="chip" data-layer="am" aria-pressed="${state.mapOpts.showAmateur}">
-            <span class="dot dot-am"></span>Your Bag
-          </button>
-          <button type="button" class="chip" data-layer="pro" aria-pressed="${state.mapOpts.showPro}">
-            <span class="dot dot-pro"></span>${state.tourId === "kft" ? "KFT Pro" : "PGA Pro"}
-          </button>
-          <button type="button" class="chip" data-layer="boxes" aria-pressed="${state.mapOpts.showBoxes}">
-            Green Box
-          </button>
-        </div>
-      </div>
-
-      <div class="map-frame">
-        ${renderHoleMap(hole, report, state.mapOpts)}
-      </div>
-
-      <div class="map-legend">
-        <span><i class="dot dot-am"></i> Your Bag (100 plays)</span>
-        <span><i class="dot dot-pro"></i> ${pro.name} (100 plays)</span>
-        <span><i class="dot dot-miss"></i> Contact miss / water penalty</span>
-      </div>
-    </section>
-
-    <div class="data-col">
-      <section class="section" aria-label="100-play score summary">
-        <div class="score-row">
-          <div class="score-cell">
-            <span class="score-who"><i class="dot dot-am"></i> Your Bag</span>
-            <span class="score-num num-am">${am.avgScore.toFixed(2)}</span>
-            <span class="score-sub">${fmtToPar(am.toPar)} to par</span>
-          </div>
-          <div class="score-cell">
-            <span class="score-who"><i class="dot dot-pro"></i> ${state.tourId === "kft" ? "KFT Pro" : "PGA Pro"}</span>
-            <span class="score-num num-pro">${pro.avgScore.toFixed(2)}</span>
-            <span class="score-sub">${fmtToPar(pro.toPar)} to par</span>
-          </div>
-          <div class="score-cell">
-            <span class="score-who">Stroke Gap</span>
-            <span class="score-num num-gap">${fmtDelta(sep.total)}</span>
-            <span class="score-sub">per play · seed #${state.seed}</span>
-          </div>
-        </div>
-        <p class="takeaway">${report.takeaway}</p>
-      </section>
-
+  <div class="scene">
+    ${renderHoleMap(hole, report, state.mapOpts)}
+    <div class="tools">
+    <div class="seg" aria-label="Shot phase" role="group">
+      ${filterButtons.map((b) => `<button data-filter="${b.id}" aria-pressed="${b.id === state.mapOpts.filter}">${b.label}</button>`).join("")}
+    </div>
+    <button class="layers" aria-label="Map layers" data-open="layers">${icon("layers")}</button>
+    </div>
+  </div>
+  <section class="intro">
+    <div class="kicker">${hole.tour}</div>
+    <h1>${hole.name.split(" #")[0]}</h1>
+    <div class="location">${icon("pin")} ${hole.course}</div>
+    <div class="meta">Hole ${hole.holeNumber}<b></b>Par ${hole.par}<b></b>${hole.yards} yards</div>
+  </section>
+  <section class="results" aria-label="100-play score summary">
+    <div class="caption">Average score <span>100 plays</span></div>
+    <div class="scores">
+    ${score("am", "Your bag", am.avgScore, am.toPar, "bag")}
+    ${score("pro", proLabel, pro.avgScore, pro.toPar, "tour")}
+    </div>
+    <div class="gap">Stroke gap <strong>${fmtDelta(sep.total)}</strong></div>
+    <button class="primary" id="btn-resim">${icon("replay")} Simulate 100 plays</button>
+    <button class="breakdown" data-open="report">${icon("chart")} View breakdown ${icon("arrow")}</button>
+  </section>
+  <dialog id="layers" aria-label="Map layers">
+    <div class="dialog-top"><h2>Map layers</h2><button data-close aria-label="Close">${icon("close")}</button></div>
+    <div class="choices">
+     <button data-layer="am" aria-pressed="${state.mapOpts.showAmateur}"><i class="dot am"></i>Your bag</button>
+     <button data-layer="pro" aria-pressed="${state.mapOpts.showPro}"><i class="dot pro"></i>${proLabel}</button>
+     <button data-layer="yardage" aria-pressed="${state.mapOpts.showYardage}">Yardage from tee</button>
+     <button data-layer="boxes" aria-pressed="${state.mapOpts.showBoxes}">Dispersion ellipses</button>
+    </div>
+    <p><i class="dot miss"></i> Contact miss or water penalty</p>
+    <p>Tap or hover over a dot to inspect the shot. Lines trace five sample shots per player. Tee labels show average carry on par 4s and 5s. Course illustrations are approximate.</p>
+  </dialog>
+  <dialog id="report" aria-label="Score breakdown">
+    <div class="dialog-top"><h2>Hole ${hole.holeNumber} breakdown</h2><button data-close aria-label="Close">${icon("close")}</button></div>
+    <p>${hole.broadcastNote}</p>
+    <div class="caption">Stroke gap ${fmtDelta(sep.total)} <span>Seed #${state.seed}</span></div>
+    <p class="takeaway">${report.takeaway.replace(" — ", ", ")}</p>
       <section class="section" aria-label="Where the strokes separate">
         <h2>Where the strokes separate</h2>
         <div class="sep-list">
           ${sepRows
             .map((r) => {
-              const pct = Math.min(100, Math.round((Math.abs(r.val) / maxSep) * 100));
+              const pct = Math.min(
+                100,
+                Math.round((Math.abs(r.val) / maxSep) * 100),
+              );
               const neg = r.val < 0;
               return `
                 <div class="sep-row">
@@ -277,9 +277,12 @@ function renderStage() {
         </div>
       </section>
 
+    </dialog>
+    <dialog id="bag" aria-label="My bag">
+      <div class="dialog-top"><h2>My bag</h2><button data-close aria-label="Close">${icon("close")}</button></div>
       <section class="section" aria-label="Your bag and data import">
         <div class="bag-header">
-          <h2>Your bag · ${state.amateurBag.name}</h2>
+          <h2>${escapeText(state.amateurBag.name)}</h2>
           <label class="btn import-btn">
             Import JSON / CSV
             <input type="file" class="import-input" id="file-import" accept=".json,.csv,application/json,text/csv" />
@@ -299,7 +302,7 @@ function renderStage() {
                   ${state.importedPlayers
                     .map(
                       (pl) =>
-                        `<button type="button" data-imported-player="${pl.id}" aria-pressed="${state.amateurBag.id === pl.bag.id}">${pl.name}</button>`,
+                        `<button type="button" data-imported-player="${escapeText(pl.id)}" aria-pressed="${state.amateurBag.id === pl.bag.id}">${escapeText(pl.name)}</button>`,
                     )
                     .join("")}
                 </div>`
@@ -307,7 +310,7 @@ function renderStage() {
           }
         </div>
 
-        <p class="import-status ${state.importError ? "is-error" : ""}">${state.importMessage}</p>
+        <p class="import-status ${state.importError ? "is-error" : ""}">${escapeText(state.importMessage)}</p>
 
         <div class="bag-table-wrap">
           <table class="bag-table">
@@ -326,14 +329,14 @@ function renderStage() {
                   <tr>
                     <td>
                       <span class="club-badge">
-                        <span class="club-short">${c.short}</span>
-                        <span>${c.label}</span>
+                        <span class="club-short">${escapeText(c.short)}</span>
+                        <span>${escapeText(c.label)}</span>
                         ${c.source && c.source !== "preset" ? `<span class="club-src">${c.source === "skytrak" ? "SkyTrak" : c.source === "stock-yardage" ? "Yardage" : c.source === "golftec" ? "GOLFTEC" : "edited"}</span>` : ""}
                       </span>
                     </td>
-                    <td><input class="num-input" type="number" min="30" max="350" step="1" value="${c.carry}" data-club-idx="${idx}" data-field="carry" aria-label="${c.label} carry yards" /></td>
-                    <td><input class="num-input" type="number" min="2" max="60" step="1" value="${Math.round((c.depthSpread + c.lateralSpread) / 2)}" data-club-idx="${idx}" data-field="spread" aria-label="${c.label} green box spread yards" /></td>
-                    <td><input class="num-input" type="number" min="0" max="45" step="1" value="${Math.round(c.mishitRate * 100)}" data-club-idx="${idx}" data-field="mishit" aria-label="${c.label} mishit percent" /></td>
+                    <td><input class="num-input" type="number" min="30" max="350" step="1" value="${c.carry}" data-club-idx="${idx}" data-field="carry" aria-label="${escapeText(c.label)} carry yards" /></td>
+                    <td><input class="num-input" type="number" min="2" max="60" step="1" value="${Math.round((c.depthSpread + c.lateralSpread) / 2)}" data-club-idx="${idx}" data-field="spread" aria-label="${escapeText(c.label)} green box spread yards" /></td>
+                    <td><input class="num-input" type="number" min="0" max="45" step="1" value="${Math.round(c.mishitRate * 100)}" data-club-idx="${idx}" data-field="mishit" aria-label="${escapeText(c.label)} mishit percent" /></td>
                   </tr>
                 `,
                 )
@@ -342,8 +345,31 @@ function renderStage() {
           </table>
         </div>
       </section>
-    </div>
+    </dialog>
   `;
+  if (openDialog) {
+    const dialog = document.getElementById(openDialog.id) as HTMLDialogElement;
+    dialog.showModal();
+    dialog.scrollTop = scroll ?? 0;
+  }
+  if (focus instanceof HTMLElement) {
+    const attr = [
+      "data-layer",
+      "data-filter",
+      "data-preset",
+      "data-imported-player",
+      "data-field",
+    ].find((key) => focus.hasAttribute(key));
+    const selector = focus.id
+      ? "#" + focus.id
+      : attr
+        ? `[${attr}="${CSS.escape(focus.getAttribute(attr)!)}"]${focus.dataset.clubIdx ? `[data-club-idx="${focus.dataset.clubIdx}"]` : ""}`
+        : "";
+    if (selector)
+      $stage
+        .querySelector<HTMLElement>(selector)
+        ?.focus({ preventScroll: true });
+  }
 }
 
 function render() {
@@ -355,9 +381,12 @@ function render() {
 /* ---------- Event Delegation ---------- */
 
 $tourToggle.addEventListener("click", (e) => {
-  const btn = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-tour]");
+  const btn = (e.target as HTMLElement).closest<HTMLButtonElement>(
+    "button[data-tour]",
+  );
   if (!btn) return;
   const tour = btn.dataset.tour as TourBaselineId;
+  $tourToggle.closest("dialog")?.close();
   if (tour !== state.tourId) {
     state.tourId = tour;
     render();
@@ -365,23 +394,63 @@ $tourToggle.addEventListener("click", (e) => {
 });
 
 $holeStrip.addEventListener("click", (e) => {
-  const btn = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-hole]");
+  const btn = (e.target as HTMLElement).closest<HTMLButtonElement>(
+    "button[data-hole]",
+  );
   if (!btn?.dataset.hole) return;
-  state.holeId = btn.dataset.hole;
-  render();
+  selectHole(btn.dataset.hole);
 });
 
-$btnResim.addEventListener("click", () => {
-  state.seed = ((state.seed * 1664525 + 1013904223) >>> 0) % 9999 + 1;
+document
+  .querySelectorAll<HTMLElement>("[data-icon]")
+  .forEach((el) => (el.innerHTML = icon(el.dataset.icon!)));
+function selectHole(id: string) {
+  state.holeId = id;
+  if (getHole(id).par === 3 && state.mapOpts.filter === "approach")
+    state.mapOpts.filter = "tee";
+  document.querySelector<HTMLDialogElement>("#holes")!.close();
   render();
-  showToast(`Simulated 100 new plays (seed #${state.seed})`);
+}
+document.addEventListener("click", (event) => {
+  const target = event.target as HTMLElement;
+  const btn = target.closest("button");
+  if (target instanceof HTMLDialogElement) {
+    const r = target.getBoundingClientRect();
+    if (
+      event.clientX < r.left ||
+      event.clientX > r.right ||
+      event.clientY < r.top ||
+      event.clientY > r.bottom
+    )
+      target.close();
+  }
+  if (!btn) return;
+  if (btn.dataset.open)
+    document
+      .querySelector<HTMLDialogElement>("#" + btn.dataset.open)!
+      .showModal();
+  if (btn.hasAttribute("data-close")) btn.closest("dialog")?.close();
+  if (btn.dataset.step) {
+    const i = HOLES.findIndex((h) => h.id === state.holeId);
+    selectHole(
+      HOLES[(i + Number(btn.dataset.step) + HOLES.length) % HOLES.length]!.id,
+    );
+  }
+  if (btn.id === "btn-resim") {
+    state.seed = (((state.seed * 1664525 + 1013904223) >>> 0) % 9999) + 1;
+    render();
+    showToast("100 new plays simulated");
+  }
 });
-
 $btnShare.addEventListener("click", async () => {
   syncHash();
   try {
     await navigator.clipboard.writeText(window.location.href);
-    showToast("Share link copied");
+    showToast(
+      state.presetId === "custom"
+        ? "Hole link copied. Custom bag data stays private."
+        : "Share link copied",
+    );
   } catch {
     showToast("URL updated in address bar");
   }
@@ -402,6 +471,8 @@ $stage.addEventListener("click", (e) => {
     const key = layerBtn.dataset.layer;
     if (key === "am") state.mapOpts.showAmateur = !state.mapOpts.showAmateur;
     if (key === "pro") state.mapOpts.showPro = !state.mapOpts.showPro;
+    if (key === "yardage")
+      state.mapOpts.showYardage = !state.mapOpts.showYardage;
     if (key === "boxes") state.mapOpts.showBoxes = !state.mapOpts.showBoxes;
     renderStage();
     return;
@@ -418,9 +489,13 @@ $stage.addEventListener("click", (e) => {
     return;
   }
 
-  const playerBtn = el.closest<HTMLButtonElement>("button[data-imported-player]");
+  const playerBtn = el.closest<HTMLButtonElement>(
+    "button[data-imported-player]",
+  );
   if (playerBtn?.dataset.importedPlayer) {
-    const found = state.importedPlayers.find((p) => p.id === playerBtn.dataset.importedPlayer);
+    const found = state.importedPlayers.find(
+      (p) => p.id === playerBtn.dataset.importedPlayer,
+    );
     if (found) {
       state.amateurBag = cloneBag(found.bag);
       render();
@@ -435,9 +510,16 @@ $stage.addEventListener("change", async (e) => {
     const file = target.files[0];
     try {
       const text = await file.text();
-      if (file.name.toLowerCase().endsWith(".json") || text.trim().startsWith("{")) {
+      if (
+        file.name.toLowerCase().endsWith(".json") ||
+        text.trim().startsWith("{")
+      ) {
         const res = importStockYardageJson(text, state.amateurBag);
-        state.importedPlayers = res.players.map((p) => ({ id: p.id, name: p.name, bag: p.bag }));
+        state.importedPlayers = res.players.map((p) => ({
+          id: p.id,
+          name: p.name,
+          bag: p.bag,
+        }));
         state.amateurBag = cloneBag(res.players[0]!.bag);
         state.presetId = "custom";
         state.importError = false;
@@ -455,7 +537,8 @@ $stage.addEventListener("change", async (e) => {
       render();
     } catch (err) {
       state.importError = true;
-      state.importMessage = err instanceof Error ? err.message : "Could not read that file.";
+      state.importMessage =
+        err instanceof Error ? err.message : "Could not read that file.";
       renderStage();
     }
     return;
@@ -468,17 +551,58 @@ $stage.addEventListener("change", async (e) => {
     const club = state.amateurBag.clubs[idx];
     if (!club || !Number.isFinite(val)) return;
 
-    if (field === "carry") club.carry = Math.max(30, Math.min(350, Math.round(val)));
+    if (field === "carry")
+      club.carry = Math.max(30, Math.min(350, Math.round(val)));
     if (field === "spread") {
       const clamped = Math.max(2, Math.min(60, Math.round(val)));
       club.depthSpread = clamped;
       club.lateralSpread = clamped;
     }
-    if (field === "mishit") club.mishitRate = Math.max(0, Math.min(0.45, val / 100));
+    if (field === "mishit")
+      club.mishitRate = Math.max(0, Math.min(0.45, val / 100));
     club.source = "edited";
     state.presetId = "custom";
-    render();
+    target.value = String(
+      field === "carry"
+        ? club.carry
+        : field === "spread"
+          ? club.depthSpread
+          : Math.round(club.mishitRate * 100),
+    );
+    // Keep the editor mounted while tabbing through the clubs.
+    const dialog = target.closest("dialog")!;
+    dialog.onclose = () => {
+      if (dialog.isConnected) render();
+    };
   }
 });
 
+function inspectShot(event: PointerEvent) {
+  const tip = $stage.querySelector<HTMLOutputElement>(".shot-detail")!;
+  const target = event.target as Element;
+  const shot = target.closest<SVGCircleElement>("[data-shot]");
+  if (!shot) {
+    tip.hidden = true;
+    return;
+  }
+  const rect = shot.getBoundingClientRect();
+  const view = tip.parentElement!.getBoundingClientRect();
+  tip.textContent = shot.dataset.shot!;
+  tip.hidden = false;
+  const pad = tip.offsetWidth / 2 + 8;
+  tip.style.left =
+    Math.min(
+      view.width - pad,
+      Math.max(pad, rect.left + rect.width / 2 - view.left),
+    ) + "px";
+  tip.style.top = rect.top - view.top - 10 + "px";
+}
+$stage.addEventListener("pointerdown", inspectShot);
+$stage.addEventListener("pointerover", (event) => {
+  if (event.pointerType === "mouse") inspectShot(event);
+});
+$stage.addEventListener("pointerleave", (event) => {
+  if (event.pointerType === "mouse")
+    $stage.querySelector<HTMLOutputElement>(".shot-detail")!.hidden = true;
+});
 render();
