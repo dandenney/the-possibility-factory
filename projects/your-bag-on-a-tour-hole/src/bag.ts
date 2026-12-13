@@ -13,7 +13,7 @@ export interface ClubSpec {
   /** Average fairway rollout in yards */
   rollout: number;
   /** Optional origin tag for UI clarity after partial CSV import */
-  source?: "preset" | "stock-yardage" | "skytrak" | "edited";
+  source?: "preset" | "stock-yardage" | "skytrak" | "golftec" | "edited";
 }
 
 export interface BagProfile {
@@ -54,6 +54,23 @@ function makeClub(
 }
 
 export const AMATEUR_PRESETS: BagProfile[] = [
+  {
+    id: "dan",
+    name: "Dan's Bag",
+    subtitle: "Real Ball Flight data · Stock Yardage (Dec 5) + SkyTrak (Dec 4) + GOLFTEC",
+    puttingSkill: "high",
+    clubs: [
+      { id: "driver", label: "Driver", short: "DR", carry: 172, depthSpread: 23, lateralSpread: 33, mishitRate: 0.4, rollout: 16, source: "golftec" },
+      { id: "hybrid", label: "4 Hybrid", short: "4H", carry: 147, depthSpread: 17, lateralSpread: 18, mishitRate: 0.25, rollout: 10, source: "golftec" },
+      { id: "6i", label: "6 Iron", short: "6I", carry: 135, depthSpread: 10, lateralSpread: 16, mishitRate: 0.45, rollout: 12, source: "skytrak" },
+      { id: "7i", label: "7 Iron", short: "7I", carry: 126, depthSpread: 10, lateralSpread: 15, mishitRate: 0.3, rollout: 8, source: "stock-yardage" },
+      { id: "9i", label: "9 Iron", short: "9I", carry: 122, depthSpread: 11.5, lateralSpread: 14.5, mishitRate: 0.45, rollout: 7, source: "skytrak" },
+      { id: "8i", label: "8 Iron", short: "8I", carry: 113, depthSpread: 11.5, lateralSpread: 13, mishitRate: 0.28, rollout: 8, source: "stock-yardage" },
+      { id: "sw", label: "Sand Wedge", short: "SW", carry: 100, depthSpread: 18, lateralSpread: 12, mishitRate: 0.25, rollout: 3, source: "stock-yardage" },
+      { id: "gw", label: "Gap Wedge", short: "GW", carry: 91, depthSpread: 18.5, lateralSpread: 11, mishitRate: 0.25, rollout: 4, source: "stock-yardage" },
+      { id: "pw", label: "Pitching Wedge", short: "PW", carry: 84, depthSpread: 14, lateralSpread: 10, mishitRate: 0.25, rollout: 4, source: "stock-yardage" },
+    ],
+  },
   {
     id: "18hdcp",
     name: "Everyday 18-Hdcp",

@@ -3,10 +3,21 @@ import {
   AMATEUR_PRESETS,
   decodeHash,
   encodeHash,
+  getPreset,
   importSkyTrakCsv,
   importStockYardageJson,
   normalizeClubKey,
 } from "./bag.ts";
+
+describe("default preset (Dan's Bag)", () => {
+  it("starts with Dan's real Ball Flight numbers as the default preset", () => {
+    const dan = getPreset("dan");
+    expect(AMATEUR_PRESETS[0]!.id).toBe("dan");
+    expect(dan.clubs.find((c) => c.id === "6i")?.carry).toBe(135);
+    expect(dan.clubs.find((c) => c.id === "9i")?.carry).toBe(122);
+    expect(dan.clubs.find((c) => c.id === "driver")?.carry).toBe(172);
+  });
+});
 
 describe("normalizeClubKey", () => {
   it("normalizes SkyTrak screen labels and Stock Yardage keys", () => {

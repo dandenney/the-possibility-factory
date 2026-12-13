@@ -36,7 +36,7 @@ interface AppState {
 }
 
 const initialHash = decodeHash(window.location.hash);
-const initialPreset = initialHash.preset ?? "18hdcp";
+const initialPreset = initialHash.preset ?? "dan";
 const initialHole = getHole(initialHash.hole ?? HOLES[0]!.id);
 
 const state: AppState = {
@@ -46,7 +46,10 @@ const state: AppState = {
   seed: initialHash.seed ?? 205,
   amateurBag: getPreset(initialPreset),
   importedPlayers: [],
-  importMessage: "Imports stay in your browser. Accepts Stock Yardage v1 JSON or SkyTrak session CSV.",
+  importMessage:
+    initialPreset === "dan"
+      ? "Loaded Dan's real Ball Flight data (Stock Yardage Dec 5 + SkyTrak Dec 4 + GOLFTEC). Import a newer JSON/CSV anytime."
+      : "Imports stay in your browser. Accepts Stock Yardage v1 JSON or SkyTrak session CSV.",
   importError: false,
   mapOpts: {
     filter: "tee",
@@ -325,7 +328,7 @@ function renderStage() {
                       <span class="club-badge">
                         <span class="club-short">${c.short}</span>
                         <span>${c.label}</span>
-                        ${c.source && c.source !== "preset" ? `<span class="club-src">${c.source === "skytrak" ? "CSV" : c.source === "stock-yardage" ? "JSON" : "edited"}</span>` : ""}
+                        ${c.source && c.source !== "preset" ? `<span class="club-src">${c.source === "skytrak" ? "SkyTrak" : c.source === "stock-yardage" ? "Yardage" : c.source === "golftec" ? "GOLFTEC" : "edited"}</span>` : ""}
                       </span>
                     </td>
                     <td><input class="num-input" type="number" min="30" max="350" step="1" value="${c.carry}" data-club-idx="${idx}" data-field="carry" aria-label="${c.label} carry yards" /></td>
