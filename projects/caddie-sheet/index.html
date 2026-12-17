@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0d1117" />
+    <title>Pre-Round Caddie Sheet: Live Hole-by-Hole Gameplan</title>
+    <meta
+      name="description"
+      content="Pair your Stock Yardage carries with any golf course to generate a live hole-by-hole caddie gameplan: recommended tees, plays-like yardages, hazard carries, and green slopes."
+    />
+    <meta property="og:title" content="Pre-Round Caddie Sheet" />
+    <meta
+      property="og:description"
+      content="Live hole-by-hole golf gameplan paired with your Stock Yardage bag: plays-like distances, club calls, hazards, and green slopes."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://caddie-sheet.netlify.app/" />
+    <meta property="og:image" content="https://caddie-sheet.netlify.app/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230e131b'/><path d='M5 23 Q16 5 26 17' fill='none' stroke='%23b6f249' stroke-width='2.6' stroke-linecap='round'/><circle cx='26' cy='17' r='2.5' fill='%23f3f6fb'/></svg>"
+    />
+  </head>
+  <body>
+    <header class="top">
+      <a class="brand" href="./">
+        <svg class="brand-mark" viewBox="0 0 28 16" aria-hidden="true">
+          <path d="M2 14 Q14 1 25 9" />
+          <circle cx="25" cy="9" r="2.2" />
+        </svg>
+        <span>Caddie Sheet</span>
+      </a>
+      <div class="top-actions">
+        <div class="players" id="player-switch" role="group" aria-label="Player bag"></div>
+        <button type="button" class="btn-ghost" id="open-bag">Bag</button>
+        <button type="button" class="btn-ghost hide-mobile" id="print-sheet">Print</button>
+      </div>
+    </header>
+
+    <main class="shell">
+      <section class="course-bar" aria-label="Course selector">
+        <form class="search-row" id="search-form">
+          <input
+            type="search"
+            id="course-query"
+            placeholder="Search any course (e.g. Harpeth Hills Nashville TN)…"
+            autocomplete="off"
+            aria-label="Search golf courses"
+          />
+          <button type="submit" class="btn-primary" id="search-btn">Search</button>
+          <button type="button" class="btn-ghost" id="load-sample">Sample</button>
+        </form>
+        <div class="meta-bar">
+          <span class="status-pill" id="live-status">Checking GolfKit…</span>
+          <span class="cost-meter" id="cost-meter" title="Live GolfKit API spend this browser session">Session: $0.00</span>
+        </div>
+        <div class="error-banner" id="error-banner" hidden role="alert"></div>
+        <ul class="search-results" id="search-results" hidden aria-label="Course search results"></ul>
+      </section>
+
+      <section class="course-header" id="course-header" aria-live="polite"></section>
+
+      <section class="tee-strip" id="tee-strip" hidden aria-label="Tee sets"></section>
+
+      <section class="summary-grid" id="summary-grid" aria-label="Round telemetry"></section>
+
+      <section class="controls-bar" id="controls-bar">
+        <div class="seg" id="nine-filter" role="group" aria-label="Filter holes">
+          <button type="button" data-filter="all" aria-pressed="true">All 18</button>
+          <button type="button" data-filter="front" aria-pressed="false">Front 9</button>
+          <button type="button" data-filter="back" aria-pressed="false">Back 9</button>
+          <button type="button" data-filter="danger" aria-pressed="false">Trouble</button>
+        </div>
+        <div class="enrich-actions" id="enrich-actions" hidden></div>
+      </section>
+
+      <section class="holes-grid" id="holes-grid" aria-label="Hole-by-hole gameplan"></section>
+
+      <footer class="foot">
+        <p id="terms-note">Synthetic sample data (0 API calls). Live courses fetch real-time from GolfKit with no storage.</p>
+        <p class="dim">
+          Built in <a href="https://github.com/dandenney/the-possibility-factory/tree/main/projects/caddie-sheet" target="_blank" rel="noopener">The Possibility Factory</a>.
+          Only your bag saves locally; GolfKit course data is live per session.
+        </p>
+      </footer>
+    </main>
+
+    <dialog class="bag-dialog" id="bag-dialog" aria-labelledby="bag-dialog-title">
+      <div class="dialog-head">
+        <div>
+          <h2 id="bag-dialog-title">Player Bag</h2>
+          <p class="hint">Import a Stock Yardage v1 JSON export or edit carry distances directly. Saved locally on this device.</p>
+        </div>
+        <button type="button" class="btn-ghost" id="close-bag" aria-label="Close bag editor">Done</button>
+      </div>
+
+      <div class="import-row">
+        <label class="btn-primary file-btn">
+          Import Stock Yardage JSON
+          <input type="file" id="import-file" accept=".json,application/json" hidden />
+        </label>
+        <button type="button" class="btn-ghost" id="reset-bags">Reset defaults</button>
+      </div>
+      <p class="status-msg" id="import-status" hidden></p>
+
+      <div class="profile-fields" id="profile-fields"></div>
+      <div class="club-editor" id="club-editor"></div>
+      <form class="add-club-row" id="add-club-form">
+        <input type="text" id="new-club-label" placeholder="Club name (e.g. 52° Wedge)" required />
+        <input type="number" id="new-club-carry" placeholder="Carry yds" min="25" max="360" required />
+        <button type="submit" class="btn-ghost">Add club</button>
+      </form>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" hidden></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

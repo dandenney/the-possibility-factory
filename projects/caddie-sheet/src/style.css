@@ -1,0 +1,645 @@
+/* Pre-Round Caddie Sheet: Ball Flight dark bay aesthetic (matches stock-yardage & dandenney.com/golf).
+   Near-black bay, chartreuse tracer for primary calls, cyan for downhill/relief, amber for hazards/uphill. */
+:root {
+  --bay: oklch(14% 0.014 250);
+  --panel: oklch(18% 0.016 250);
+  --raised: oklch(22% 0.018 250);
+  --line: oklch(95% 0.01 250 / 0.12);
+  --line-soft: oklch(95% 0.01 250 / 0.06);
+  --ink: oklch(96% 0.006 250);
+  --ink-soft: oklch(86% 0.008 250);
+  --dim: oklch(70% 0.012 250);
+  --mute: oklch(52% 0.012 250);
+  --tracer: oklch(85% 0.2 130);
+  --tracer-soft: oklch(85% 0.2 130 / 0.32);
+  --tracer-faint: oklch(85% 0.2 130 / 0.1);
+  --cool: oklch(78% 0.13 220);
+  --cool-soft: oklch(78% 0.13 220 / 0.25);
+  --miss: oklch(75% 0.16 65);
+  --miss-soft: oklch(75% 0.16 65 / 0.22);
+  --danger: oklch(68% 0.19 25);
+  --danger-soft: oklch(68% 0.19 25 / 0.2);
+  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --display: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--bay);
+  color: var(--ink);
+  font: 400 0.95rem/1.5 var(--display);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(70% 35% at 50% -6%, oklch(85% 0.2 130 / 0.08), transparent 70%);
+}
+::selection { background: var(--tracer); color: var(--bay); }
+:focus-visible { outline: 2px solid var(--tracer); outline-offset: 2px; border-radius: 4px; }
+a { color: inherit; text-decoration-color: var(--tracer-soft); text-underline-offset: 3px; }
+h1, h2, h3, p { margin: 0; }
+button, input, select { font: inherit; color: inherit; }
+
+/* ---------- top bar ---------- */
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: calc(env(safe-area-inset-top) + 0.85rem) clamp(0.9rem, 3.5vw, 1.75rem) 0.85rem;
+  max-width: 72rem;
+  margin: 0 auto;
+  border-bottom: 1px solid var(--line-soft);
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  text-decoration: none;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-size: 1.05rem;
+  white-space: nowrap;
+}
+.brand-mark { width: 1.65rem; height: 1rem; overflow: visible; }
+.brand-mark path { fill: none; stroke: var(--tracer); stroke-width: 1.8; stroke-linecap: round; }
+.brand-mark circle { fill: var(--ink); }
+
+.top-actions { display: flex; align-items: center; gap: 0.5rem; }
+
+.players, .seg {
+  display: inline-flex;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px;
+  gap: 2px;
+}
+.players button, .seg button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--dim);
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 140ms var(--ease), color 140ms var(--ease);
+}
+.players button[aria-pressed="true"], .seg button[aria-pressed="true"] {
+  background: var(--tracer);
+  color: var(--bay);
+}
+
+.btn-primary, .btn-ghost {
+  appearance: none;
+  border-radius: 8px;
+  padding: 0.45rem 0.85rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 140ms var(--ease), background 140ms var(--ease);
+}
+.btn-primary {
+  background: var(--tracer);
+  color: var(--bay);
+  border: 1px solid transparent;
+}
+.btn-primary:hover { filter: brightness(1.06); }
+.btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-ghost {
+  background: var(--panel);
+  color: var(--ink-soft);
+  border: 1px solid var(--line);
+}
+.btn-ghost:hover { border-color: var(--tracer-soft); color: var(--ink); }
+
+/* ---------- main shell ---------- */
+
+.shell {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 1rem clamp(0.9rem, 3.5vw, 1.75rem) 3rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+/* ---------- course search ---------- */
+
+.course-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+.search-row {
+  display: flex;
+  gap: 0.45rem;
+  align-items: center;
+}
+.search-row input[type="search"] {
+  flex: 1;
+  min-width: 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.52rem 0.75rem;
+  font-size: 0.92rem;
+}
+.search-row input[type="search"]::placeholder { color: var(--mute); }
+.search-row input[type="search"]:focus { border-color: var(--tracer-soft); outline: none; }
+
+.meta-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  font: 500 0.75rem var(--mono);
+}
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--dim);
+}
+.status-pill::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mute);
+}
+.status-pill.live { color: var(--tracer); }
+.status-pill.live::before { background: var(--tracer); }
+.status-pill.demo { color: var(--cool); }
+.status-pill.demo::before { background: var(--cool); }
+.cost-meter { color: var(--dim); }
+
+.error-banner {
+  background: var(--danger-soft);
+  border: 1px solid var(--danger);
+  color: var(--ink);
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  font-size: 0.85rem;
+}
+
+.search-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.search-results li + li { border-top: 1px solid var(--line-soft); }
+.search-results button {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  padding: 0.65rem 0.85rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  cursor: pointer;
+}
+.search-results button:hover { background: var(--raised); }
+.sr-name { font-weight: 600; color: var(--ink); }
+.sr-loc { font-size: 0.8rem; color: var(--dim); }
+.sr-tags { display: flex; gap: 0.35rem; font: 500 0.72rem var(--mono); color: var(--dim); flex-shrink: 0; }
+.sr-tag { background: var(--raised); padding: 0.15rem 0.45rem; border-radius: 999px; border: 1px solid var(--line-soft); }
+
+/* ---------- course header & tees ---------- */
+
+.course-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.course-title-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.course-header h1 {
+  font-size: clamp(1.35rem, 3.2vw, 1.85rem);
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+.course-sub {
+  font: 500 0.8rem var(--mono);
+  color: var(--dim);
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.rec-banner {
+  margin-top: 0.25rem;
+  font-size: 0.84rem;
+  color: var(--ink-soft);
+  background: var(--tracer-faint);
+  border: 1px solid var(--tracer-soft);
+  border-radius: 8px;
+  padding: 0.45rem 0.7rem;
+}
+.rec-banner strong { color: var(--tracer); }
+
+.tee-strip {
+  display: flex;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+.tee-pill {
+  appearance: none;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.4rem 0.7rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.82rem;
+}
+.tee-pill[aria-pressed="true"] {
+  border-color: var(--tracer);
+  background: var(--tracer-faint);
+}
+.tee-pill .mono { font: 500 0.75rem var(--mono); color: var(--dim); }
+.tee-rec-dot {
+  font: 600 0.66rem var(--mono);
+  text-transform: uppercase;
+  background: var(--tracer);
+  color: var(--bay);
+  padding: 0.08rem 0.35rem;
+  border-radius: 4px;
+}
+
+/* ---------- summary telemetry ---------- */
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+.stat-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.7rem 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.stat-label {
+  font: 500 0.68rem var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--dim);
+}
+.stat-val {
+  font: 700 1.25rem/1.15 var(--mono);
+  color: var(--ink);
+}
+.stat-sub {
+  font: 500 0.74rem var(--mono);
+  color: var(--dim);
+}
+.club-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.1rem;
+}
+.club-chip {
+  font: 600 0.72rem var(--mono);
+  background: var(--raised);
+  border: 1px solid var(--line-soft);
+  border-radius: 5px;
+  padding: 0.12rem 0.4rem;
+  color: var(--ink-soft);
+}
+.club-chip em { font-style: normal; color: var(--tracer); margin-left: 0.2rem; }
+
+/* ---------- controls ---------- */
+
+.controls-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.enrich-actions { display: flex; gap: 0.45rem; flex-wrap: wrap; }
+
+/* ---------- hole cards ---------- */
+
+.holes-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+.hole-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--line);
+  border-radius: 10px;
+  padding: 0.85rem 0.95rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  min-width: 0;
+}
+.hole-card.danger { border-left-color: var(--danger); }
+.hole-card.caution { border-left-color: var(--miss); }
+.hole-card.green { border-left-color: var(--tracer); }
+
+.hole-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.hole-id {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.hole-num {
+  font: 700 1.2rem var(--mono);
+  color: var(--ink);
+}
+.hole-par {
+  font: 600 0.76rem var(--mono);
+  color: var(--dim);
+  text-transform: uppercase;
+}
+.hole-yards {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  font: 600 0.95rem var(--mono);
+}
+.plays-like { color: var(--tracer); }
+.elev-up { color: var(--miss); font-size: 0.74rem; }
+.elev-dn { color: var(--cool); font-size: 0.74rem; }
+
+.hole-meta {
+  display: flex;
+  gap: 0.55rem;
+  font: 500 0.72rem var(--mono);
+  color: var(--dim);
+  flex-wrap: wrap;
+}
+.stroke-dots { color: var(--tracer); letter-spacing: 0.1em; }
+
+.steps-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.step-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  background: var(--raised);
+  border: 1px solid var(--line-soft);
+  border-radius: 7px;
+  padding: 0.4rem 0.6rem;
+  font-size: 0.85rem;
+}
+.step-left { display: flex; align-items: center; gap: 0.45rem; min-width: 0; }
+.step-role {
+  font: 600 0.68rem var(--mono);
+  text-transform: uppercase;
+  color: var(--dim);
+  width: 3.9rem;
+  flex-shrink: 0;
+}
+.step-club {
+  font: 700 0.88rem var(--mono);
+  color: var(--tracer);
+}
+.step-carry {
+  font: 500 0.75rem var(--mono);
+  color: var(--ink-soft);
+}
+.step-rem {
+  font: 500 0.74rem var(--mono);
+  color: var(--dim);
+  white-space: nowrap;
+}
+.step-note {
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+  padding-left: 0.15rem;
+}
+
+.hazard-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.hazard-list li {
+  font: 500 0.76rem var(--mono);
+  color: var(--miss);
+  background: var(--miss-soft);
+  border-radius: 6px;
+  padding: 0.28rem 0.55rem;
+}
+.hazard-list li.water {
+  color: oklch(86% 0.13 25);
+  background: var(--danger-soft);
+}
+
+.green-note {
+  font: 500 0.74rem var(--mono);
+  color: var(--cool);
+}
+.hole-enrich-btn {
+  align-self: flex-start;
+  font: 500 0.72rem var(--mono);
+  padding: 0.28rem 0.55rem;
+}
+
+/* ---------- bag dialog ---------- */
+
+.bag-dialog {
+  width: min(36rem, calc(100vw - 1.5rem));
+  max-height: calc(100dvh - 2rem);
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 1.15rem;
+  overflow-y: auto;
+}
+.bag-dialog::backdrop { background: oklch(5% 0.01 250 / 0.75); backdrop-filter: blur(4px); }
+.dialog-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.9rem;
+}
+.dialog-head h2 { font-size: 1.15rem; }
+.hint { font-size: 0.82rem; color: var(--dim); margin-top: 0.2rem; }
+.import-row {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+}
+.file-btn { display: inline-flex; align-items: center; }
+.status-msg { font: 500 0.78rem var(--mono); color: var(--tracer); margin-bottom: 0.75rem; }
+
+.profile-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin-bottom: 0.9rem;
+  padding-bottom: 0.9rem;
+  border-bottom: 1px solid var(--line-soft);
+}
+.field { display: flex; flex-direction: column; gap: 0.25rem; }
+.field label { font: 500 0.72rem var(--mono); color: var(--dim); text-transform: uppercase; }
+.field input, .field select {
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 0.42rem 0.6rem;
+  font-size: 0.88rem;
+}
+
+.club-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-bottom: 0.85rem;
+}
+.club-row {
+  display: grid;
+  grid-template-columns: 1fr 5.2rem 2.2rem;
+  gap: 0.45rem;
+  align-items: center;
+}
+.club-row span { font-weight: 600; font-size: 0.88rem; }
+.club-row input {
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0.35rem 0.5rem;
+  font: 600 0.85rem var(--mono);
+  text-align: right;
+  width: 100%;
+}
+.club-del {
+  appearance: none;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--dim);
+  height: 2rem;
+  cursor: pointer;
+}
+.club-del:hover { color: var(--danger); border-color: var(--danger); }
+
+.add-club-row {
+  display: grid;
+  grid-template-columns: 1fr 5.8rem auto;
+  gap: 0.45rem;
+}
+.add-club-row input {
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 0.4rem 0.55rem;
+  font-size: 0.85rem;
+  min-width: 0;
+}
+
+/* ---------- footer & toast ---------- */
+
+.foot {
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line-soft);
+  font-size: 0.8rem;
+  color: var(--dim);
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.dim { color: var(--mute); }
+
+.toast {
+  position: fixed;
+  bottom: 1.25rem;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--raised);
+  border: 1px solid var(--tracer-soft);
+  color: var(--ink);
+  padding: 0.5rem 0.9rem;
+  border-radius: 999px;
+  font: 500 0.82rem var(--mono);
+  z-index: 50;
+}
+
+/* ---------- responsive (390px mobile) ---------- */
+
+@media (max-width: 780px) {
+  .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .holes-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 480px) {
+  .hide-mobile { display: none; }
+  .search-row { flex-wrap: wrap; }
+  .search-row input[type="search"] { flex: 1 1 100%; }
+  .add-club-row { grid-template-columns: 1fr 5rem; }
+  .add-club-row button { grid-column: 1 / -1; }
+}
+
+/* ---------- print pocket yardage card ---------- */
+
+@media print {
+  :root { color-scheme: light; }
+  body { background: #fff; color: #111; font-size: 10pt; }
+  body::before, .top-actions, .course-bar, .tee-strip, .controls-bar, .hole-enrich-btn, .foot, .toast { display: none !important; }
+  .top { border-bottom: 1.5pt solid #111; padding: 0 0 6pt; }
+  .brand-mark path { stroke: #111; }
+  .brand-mark circle { fill: #111; }
+  .shell { padding: 8pt 0 0; gap: 8pt; }
+  .stat-card, .hole-card { background: #fff; border: 0.75pt solid #ccc; break-inside: avoid; }
+  .step-row { background: #f6f6f6; border-color: #ddd; }
+  .step-club, .plays-like, .stroke-dots, .club-chip em { color: #0b5d1e; }
+  .hazard-list li, .hazard-list li.water { background: #f4f4f4; color: #8a2c0f; }
+  .green-note { color: #1a4b6e; }
+  .holes-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6pt; }
+}
