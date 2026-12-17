@@ -94,6 +94,7 @@ export async function loadCourseSheet(params: {
 export async function enrichHoles(params: {
   courseId: string | number;
   holes: number[];
+  tee?: string;
 }): Promise<{
   enriched: Record<
     number,
@@ -120,6 +121,7 @@ export async function enrichHoles(params: {
     action: "enrich-holes",
     courseId: params.courseId,
     holes: params.holes,
+    ...(params.tee ? { tee: params.tee } : {}),
   });
   return { enriched: res.enriched ?? {}, costMicros: res.costMicros ?? 0 };
 }

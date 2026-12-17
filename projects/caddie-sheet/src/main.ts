@@ -457,7 +457,11 @@ async function runEnrich(holeNumbers: number[]): Promise<void> {
   showError(null);
   try {
     toast(`Loading lidar & hazards for ${holeNumbers.length} hole${holeNumbers.length > 1 ? "s" : ""}…`);
-    const res = await enrichHoles({ courseId: state.course.courseId, holes: holeNumbers });
+    const res = await enrichHoles({
+      courseId: state.course.courseId,
+      holes: holeNumbers,
+      tee: state.course.tee.name,
+    });
     addCost(res.costMicros);
     state.course = {
       ...state.course,

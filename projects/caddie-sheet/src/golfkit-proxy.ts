@@ -245,7 +245,8 @@ export async function handleGolfKitRequest(
       }));
 
     const envData = envRes?.ok ? envRes.data : null;
-    const altitudeFeet = asNum(envData?.elevationFeet) ?? asNum(envData?.feet) ?? asNum(envData?.altitudeFeet);
+    const altitudeFeet =
+      asNum(envData?.elevationFt) ?? asNum(envData?.elevationFeet) ?? asNum(envData?.feet) ?? asNum(envData?.altitudeFeet);
 
     let recommendedTee: TeeRecommendation | undefined;
     if (recRes?.ok && recRes.data) {
@@ -387,6 +388,7 @@ export async function handleGolfKitRequest(
 
   if (action === "enrich-holes") {
     const courseId = payload.courseId as string | number | undefined;
+    const teeName = asStr(payload.tee);
     const holeNumbers = Array.isArray(payload.holes)
       ? payload.holes.filter((n): n is number => typeof n === "number" && n >= 1 && n <= 36).slice(0, 9)
       : [];
@@ -418,10 +420,12 @@ export async function handleGolfKitRequest(
           ]);
           totalCostMicros += elevRes.costMicros + slopeRes.costMicros + greenRes.costMicros + teeBoxRes.costMicros;
 
-          const elevationNetFeet =
+          const rawNetFt =
+            asNum(elevRes.data?.netChangeFt) ??
             asNum(elevRes.data?.netChangeFeet) ??
             asNum(elevRes.data?.elevationChangeFeet) ??
             asNum(elevRes.data?.deltaFeet);
+          const elevationNetFeet = rawNetFt !== undefined ? Math.round(rawNetFt) : undefined;
 
           const greenDepthYards = asNum(greenRes.data?.depthYards) ?? asNum(greenRes.data?.depth);
 
@@ -429,22 +433,41 @@ export async function handleGolfKitRequest(
           if (slopeRes.ok && slopeRes.data) {
             const sd = slopeRes.data;
             const fallObj = asObj(sd.fallLine);
+            const fallsToward = asStr(fallObj?.fallsToward);
+            const compass = asStr(fallObj?.compass);
+            const fallDir =
+              fallsToward && compass
+                ? `${fallsToward} (${compass})`
+                : fallsToward ?? asStr(sd.fallDirection) ?? asStr(fallObj?.direction) ?? compass;
             greenSlope = {
               slopePercent: asNum(sd.overallSlopePercent) ?? asNum(sd.slopePercent) ?? asNum(sd.meanSlopePercent),
-              fallDirection:
-                asStr(sd.fallDirection) ??
-                asStr(fallObj?.relative) ??
-                asStr(fallObj?.direction) ??
-                asStr(fallObj?.compass),
+              fallDirection: fallDir,
               hint: asStr(sd.summary) ?? asStr(sd.hint),
-              tierHint: asStr(sd.tierHint),
+              tierHint: sd.tierLikely === true ? "tiered green" : asStr(sd.tierHint),
             };
           }
 
           const hazards: HoleHazard[] = [];
-          const rawBoxes = (teeBoxRes.data?.teeBoxes ?? teeBoxRes.data?.boxes ?? teeBoxRes.data?.features ?? []) as unknown[];
-          const middleBox = rawBoxes[Math.floor(rawBoxes.length / 2)] ?? rawBoxes[0];
-          const teeCoord = centroidOfGeoJson(middleBox);
+          const fc = asObj(teeBoxRes.data?.features);
+          const rawBoxes = (
+            (Array.isArray(fc?.features) ? fc.features : null) ??
+            (Array.isArray(teeBoxRes.data?.features) ? teeBoxRes.data.features : null) ??
+            (Array.isArray(teeBoxRes.data?.teeBoxes) ? teeBoxRes.data.teeBoxes : null) ??
+            []
+          ) as unknown[];
+
+          const matchedBox =
+            (teeName
+              ? rawBoxes.find((b) => {
+                  const props = asObj(asObj(b)?.properties);
+                  const sets = Array.isArray(props?.teeSets) ? props.teeSets : [];
+                  return sets.some((s) => typeof s === "string" && s.toLowerCase() === teeName.toLowerCase());
+                })
+              : undefined) ??
+            rawBoxes[Math.floor(rawBoxes.length / 2)] ??
+            rawBoxes[0];
+
+          const teeCoord = centroidOfGeoJson(matchedBox) ?? centroidOfGeoJson(elevRes.data?.tee);
 
           if (teeCoord) {
             const hazRes = await callGolfKit(apiKey, "get_hazard_distances", {
@@ -479,7 +502,7 @@ export async function handleGolfKitRequest(
                 side,
                 reachYards: Math.round(reach),
                 carryYards: Math.round(carry),
-                penaltyColor: asStr(h.penaltyColor) ?? asStr(h.penaltyColour),
+                penaltyColor: asStr(h.penalty) ?? asStr(h.penaltyColor) ?? asStr(h.penaltyColour),
               });
             }
           }
