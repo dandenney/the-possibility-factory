@@ -248,6 +248,10 @@ export async function handleGolfKitRequest(
     const altitudeFeet =
       asNum(envData?.elevationFt) ?? asNum(envData?.elevationFeet) ?? asNum(envData?.feet) ?? asNum(envData?.altitudeFeet);
 
+    if (tees.length === 0 && courseObj.holeGeometryAvailable === true) {
+      tees.push({ name: "Mapped" });
+    }
+
     let recommendedTee: TeeRecommendation | undefined;
     if (recRes?.ok && recRes.data) {
       const recObj = asObj(recRes.data.recommended) ?? asObj(recRes.data.recommendation) ?? recRes.data;
@@ -292,31 +296,39 @@ export async function handleGolfKitRequest(
       return { status: 400, body: { error: "courseId and tee are required." } };
     }
 
-    const [cardRes, holesRes, ratingRes] = await Promise.all([
-      callGolfKit(apiKey, "get_tee_scorecard", {
-        courseId,
-        tee: teeName,
-        ...(gender ? { gender } : {}),
-        ...(handicapIndex !== undefined ? { handicapIndex } : {}),
-      }),
-      callGolfKit(apiKey, "list_holes", {
-        courseId,
-        tee: teeName,
-        ...(gender ? { gender } : {}),
-      }),
-      callGolfKit(apiKey, "get_tee_rating", {
-        courseId,
-        tee: teeName,
-        ...(gender ? { gender } : {}),
-      }),
-    ]);
+    const isGeometryOnly = teeName === "Mapped";
 
-    totalCostMicros += cardRes.costMicros + holesRes.costMicros + ratingRes.costMicros;
+    const [cardRes, holesRes, ratingRes] = isGeometryOnly
+      ? [
+          null,
+          await callGolfKit(apiKey, "list_holes", { courseId }),
+          null,
+        ]
+      : await Promise.all([
+          callGolfKit(apiKey, "get_tee_scorecard", {
+            courseId,
+            tee: teeName,
+            ...(gender ? { gender } : {}),
+            ...(handicapIndex !== undefined ? { handicapIndex } : {}),
+          }),
+          callGolfKit(apiKey, "list_holes", {
+            courseId,
+            tee: teeName,
+            ...(gender ? { gender } : {}),
+          }),
+          callGolfKit(apiKey, "get_tee_rating", {
+            courseId,
+            tee: teeName,
+            ...(gender ? { gender } : {}),
+          }),
+        ]);
 
-    if (!cardRes.ok && !holesRes.ok) {
+    totalCostMicros += (cardRes?.costMicros ?? 0) + holesRes.costMicros + (ratingRes?.costMicros ?? 0);
+
+    if (!cardRes?.ok && !holesRes.ok) {
       return {
-        status: cardRes.status,
-        body: { error: cardRes.error ?? holesRes.error ?? "Could not load scorecard.", costMicros: totalCostMicros },
+        status: cardRes?.status ?? holesRes.status,
+        body: { error: cardRes?.error ?? holesRes.error ?? "Could not load scorecard.", costMicros: totalCostMicros },
       };
     }
 
@@ -330,14 +342,16 @@ export async function handleGolfKitRequest(
       const cov = asObj(h.coverage) ?? h;
       coverageMap.set(num, {
         elevation: Boolean(cov.elevation ?? cov.elevationSurvey ?? cov.hasElevation),
-        green: Boolean(cov.green ?? cov.greenSurvey ?? cov.hasGreen3d ?? cov.hasGreenSlope),
-        bunkers: asNum(cov.bunkers) ?? asNum(cov.bunkerCount),
-        water: asNum(cov.water) ?? asNum(cov.waterCount),
+        green: Boolean(cov.green3d ?? cov.green ?? cov.greenSurvey ?? cov.hasGreen3d ?? cov.hasGreenSlope),
+        bunkers: asNum(cov.mappedBunkers) ?? asNum(cov.bunkers) ?? asNum(cov.bunkerCount),
+        water: asNum(cov.mappedWater) ?? asNum(cov.water) ?? asNum(cov.waterCount),
       });
     }
 
-    const rawCardHoles = ((cardRes.data?.holes ?? holesRes.data?.holes ?? []) as unknown[]);
-    const holes: HoleData[] = rawCardHoles
+    const rawCardHoles = ((cardRes?.data?.holes ?? []) as unknown[]);
+    const sourceHoles = rawCardHoles.length > 0 ? rawCardHoles : rawMappedHoles;
+    const usedGeometryFallback = rawCardHoles.length === 0;
+    const holes: HoleData[] = sourceHoles
       .map((item) => asObj(item))
       .filter((item): item is Record<string, unknown> => Boolean(item))
       .map((h, idx) => {
@@ -355,7 +369,14 @@ export async function handleGolfKitRequest(
       })
       .sort((a, b) => a.hole - b.hole);
 
-    const ratingData = ratingRes.ok ? ratingRes.data : null;
+    if (holes.length === 0) {
+      return {
+        status: 404,
+        body: { error: "GolfKit did not return hole data for that course.", costMicros: totalCostMicros },
+      };
+    }
+
+    const ratingData = ratingRes?.ok ? ratingRes.data : null;
     const totalPar = holes.reduce((s, h) => s + h.par, 0);
     const totalYards = holes.reduce((s, h) => s + h.yards, 0);
 
@@ -369,15 +390,17 @@ export async function handleGolfKitRequest(
       tee: {
         name: teeName,
         gender,
-        par: asNum(cardRes.data?.par) ?? totalPar,
-        yards: asNum(cardRes.data?.totalYards) ?? asNum(cardRes.data?.yards) ?? totalYards,
-        rating: asNum(ratingData?.courseRating) ?? asNum(ratingData?.rating) ?? asNum(cardRes.data?.courseRating),
-        slope: asNum(ratingData?.slopeRating) ?? asNum(ratingData?.slope) ?? asNum(cardRes.data?.slopeRating),
+        par: asNum(cardRes?.data?.par) ?? totalPar,
+        yards: asNum(cardRes?.data?.totalYards) ?? asNum(cardRes?.data?.yards) ?? totalYards,
+        rating: asNum(ratingData?.courseRating) ?? asNum(ratingData?.rating) ?? asNum(cardRes?.data?.courseRating),
+        slope: asNum(ratingData?.slopeRating) ?? asNum(ratingData?.slope) ?? asNum(cardRes?.data?.slopeRating),
       },
-      courseHandicap: asNum(cardRes.data?.courseHandicap),
-      playingHandicap: asNum(cardRes.data?.playingHandicap),
+      courseHandicap: asNum(cardRes?.data?.courseHandicap),
+      playingHandicap: asNum(cardRes?.data?.playingHandicap),
       holes,
-      termsNote: "Live GolfKit data (real-time display only, not stored). Course data © OpenStreetMap contributors where noted.",
+      termsNote: usedGeometryFallback
+        ? "Measured from GolfKit mapped hole geometry (no official tee rating on file). Real-time display only, not stored."
+        : "Live GolfKit data (real-time display only, not stored). Course data © OpenStreetMap contributors where noted.",
     };
 
     return {
