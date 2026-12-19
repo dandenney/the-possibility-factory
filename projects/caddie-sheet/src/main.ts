@@ -345,6 +345,7 @@ function renderSheet(): void {
 function renderBagEditor(): void {
   const bag = activeBag();
   elProfileFields.innerHTML = `
+    ${bag.sourceNote ? `<p class="dim" style="grid-column: 1 / -1; margin: 0 0 0.25rem; font-size: 0.78rem;">Source: ${esc(bag.sourceNote)}</p>` : ""}
     <div class="field">
       <label for="bag-hcp">Handicap Index</label>
       <input type="number" id="bag-hcp" step="0.1" min="-10" max="54" value="${bag.handicapIndex ?? ""}" placeholder="e.g. 24" />

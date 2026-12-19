@@ -18,6 +18,7 @@ export interface PlayerBag {
   gender: Gender;
   handicapIndex: number | null;
   clubs: BagClub[];
+  sourceNote?: string;
 }
 
 export interface CourseSearchResult {

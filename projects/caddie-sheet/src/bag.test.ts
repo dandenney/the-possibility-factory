@@ -2,9 +2,19 @@ import { describe, expect, it } from "vitest";
 import { defaultBags, driverCarryOf, parseStockYardageJson } from "./bag.ts";
 
 describe("bag & Stock Yardage import", () => {
-  it("computes driver carry from default bags", () => {
+  it("loads Dan's real Stock Yardage default clubs without invented hybrids or woods", () => {
     const [dan, misty] = defaultBags();
-    expect(driverCarryOf(dan!)).toBe(215);
+    expect(dan!.clubs.map((c) => [c.short, c.carry])).toEqual([
+      ["6I", 135],
+      ["7I", 126],
+      ["9I", 122],
+      ["8I", 113],
+      ["SW", 100],
+      ["GW", 91],
+      ["PW", 84],
+    ]);
+    expect(dan!.clubs.some((c) => /4h/i.test(c.short))).toBe(false);
+    expect(driverCarryOf(dan!)).toBe(135);
     expect(driverCarryOf(misty!)).toBe(165);
   });
 

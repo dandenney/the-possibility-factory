@@ -1,39 +1,45 @@
 import type { BagClub, Gender, PlayerBag } from "./types.ts";
 
-export const BAG_STORAGE_KEY = "caddie-sheet:bags:v1";
+export const BAG_STORAGE_KEY = "caddie-sheet:bags:v2";
 
+/**
+ * Dan's default bag comes directly from his Stock Yardage export in
+ * dandenney.com-astro/src/data/golf/yardages.json (exported 2026-12-05,
+ * ground typical carry per club). No invented woods or hybrids.
+ * Misty has no logged shots in yardages.json yet, so her preset is clearly
+ * labeled as an editable starter bag until imported.
+ */
 export function defaultBags(): PlayerBag[] {
   return [
     {
       id: "dan",
       name: "Dan",
       gender: "M",
-      handicapIndex: 24,
+      handicapIndex: null,
+      sourceNote: "Stock Yardage card (2026-12-05 · 7 logged clubs)",
       clubs: [
-        { id: "driver", label: "Driver", short: "Dr", carry: 215, teeCarry: 215, offTee: true },
-        { id: "5w", label: "5 Wood", short: "5W", carry: 185, teeCarry: 192, offTee: true },
-        { id: "4h", label: "4 Hybrid", short: "4H", carry: 170, teeCarry: 175, offTee: true },
-        { id: "6i", label: "6 Iron", short: "6i", carry: 155, offTee: true },
-        { id: "7i", label: "7 Iron", short: "7i", carry: 145, offTee: true },
-        { id: "8i", label: "8 Iron", short: "8i", carry: 132, offTee: true },
-        { id: "9i", label: "9 Iron", short: "9i", carry: 120, offTee: true },
-        { id: "pw", label: "Pitching Wedge", short: "PW", carry: 106, offTee: true },
-        { id: "gw", label: "Gap Wedge", short: "GW", carry: 90, offTee: true },
-        { id: "sw", label: "Sand Wedge", short: "SW", carry: 72, offTee: true },
+        { id: "6i", label: "6 Iron", short: "6I", carry: 135, offTee: true },
+        { id: "7i", label: "7 Iron", short: "7I", carry: 126, offTee: true },
+        { id: "9i", label: "9 Iron", short: "9I", carry: 122, offTee: true },
+        { id: "8i", label: "8 Iron", short: "8I", carry: 113, offTee: true },
+        { id: "sw", label: "Sand Wedge", short: "SW", carry: 100, offTee: true },
+        { id: "gw", label: "Gap Wedge", short: "GW", carry: 91, offTee: true },
+        { id: "pw", label: "Pitching Wedge", short: "PW", carry: 84, offTee: true },
       ],
     },
     {
       id: "misty",
       name: "Misty",
       gender: "F",
-      handicapIndex: 30,
+      handicapIndex: null,
+      sourceNote: "Starter estimate (no Stock Yardage shots logged yet — edit or import)",
       clubs: [
         { id: "driver", label: "Driver", short: "Dr", carry: 165, teeCarry: 165, offTee: true },
         { id: "5w", label: "5 Wood", short: "5W", carry: 140, teeCarry: 145, offTee: true },
         { id: "5h", label: "5 Hybrid", short: "5H", carry: 126, teeCarry: 130, offTee: true },
-        { id: "7i", label: "7 Iron", short: "7i", carry: 112, offTee: true },
-        { id: "8i", label: "8 Iron", short: "8i", carry: 100, offTee: true },
-        { id: "9i", label: "9 Iron", short: "9i", carry: 88, offTee: true },
+        { id: "7i", label: "7 Iron", short: "7I", carry: 112, offTee: true },
+        { id: "8i", label: "8 Iron", short: "8I", carry: 100, offTee: true },
+        { id: "9i", label: "9 Iron", short: "9I", carry: 88, offTee: true },
         { id: "pw", label: "Pitching Wedge", short: "PW", carry: 76, offTee: true },
         { id: "sw", label: "Sand Wedge", short: "SW", carry: 58, offTee: true },
       ],
@@ -106,12 +112,14 @@ interface StockYardageExportPlayer {
 interface StockYardageExport {
   format?: string;
   version?: number;
+  exportedAt?: string;
   players?: StockYardageExportPlayer[];
 }
 
 /**
  * Parse a Stock Yardage v1 JSON export into PlayerBag objects.
- * Falls back gracefully when a club only has tee or ground shots recorded.
+ * Matches dandenney.com/golf's getStockCarry rule: ground typical carry for
+ * irons/wedges, tee typical carry for driver (or when ground carry is absent).
  */
 export function parseStockYardageJson(text: string, existing: PlayerBag[] = defaultBags()): PlayerBag[] {
   let data: StockYardageExport;
@@ -126,6 +134,7 @@ export function parseStockYardageJson(text: string, existing: PlayerBag[] = defa
   if ((data.version ?? 0) > 1) {
     throw new Error("That Stock Yardage export is from a newer version.");
   }
+  const exportedDate = typeof data.exportedAt === "string" ? data.exportedAt.slice(0, 10) : undefined;
   const imported: PlayerBag[] = [];
   for (const p of data.players ?? []) {
     const clubs: BagClub[] = [];
@@ -140,7 +149,7 @@ export function parseStockYardageJson(text: string, existing: PlayerBag[] = defa
           label: String(c.label),
           short: String(c.short || c.label.slice(0, 3)),
           carry: Math.round(carry),
-          ...(typeof teeTypical === "number" && Number.isFinite(teeTypical)
+          ...(isDriver && typeof teeTypical === "number" && Number.isFinite(teeTypical)
             ? { teeCarry: Math.round(teeTypical) }
             : {}),
           offTee: true,
@@ -155,6 +164,9 @@ export function parseStockYardageJson(text: string, existing: PlayerBag[] = defa
       name: String(p.name),
       gender,
       handicapIndex: prev?.handicapIndex ?? null,
+      sourceNote: exportedDate
+        ? `Imported from Stock Yardage (${exportedDate} · ${clubs.length} clubs)`
+        : `Imported from Stock Yardage (${clubs.length} clubs)`,
       clubs: sortClubs(clubs),
     });
   }
