@@ -42,27 +42,37 @@
     </header>
 
     <main class="shell">
-      <section class="course-bar" aria-label="Course selector">
-        <form class="search-row" id="search-form">
-          <input
-            type="search"
-            id="course-query"
-            placeholder="Search any course (e.g. Harpeth Hills Nashville TN)…"
-            autocomplete="off"
-            aria-label="Search golf courses"
-          />
-          <button type="submit" class="btn-primary" id="search-btn">Search</button>
-          <button type="button" class="btn-ghost" id="load-sample">Sample</button>
+      <section class="course-bar" aria-label="Find a course">
+        <form class="search-row" id="search-form" role="search">
+          <div class="search-field">
+            <svg class="search-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" /><path d="m13 13 4 4" /></svg>
+            <input
+              type="search"
+              id="course-query"
+              placeholder="Search a course or city"
+              autocomplete="off"
+              autocapitalize="words"
+              enterkeyhint="search"
+              aria-label="Search golf courses"
+            />
+          </div>
+          <button type="submit" class="btn-primary" id="search-btn">
+            <span class="spinner" aria-hidden="true"></span><span class="btn-label">Search</span>
+          </button>
         </form>
         <div class="meta-bar">
           <span class="status-pill" id="live-status">Checking GolfKit…</span>
-          <span class="cost-meter" id="cost-meter" title="Live GolfKit API spend this browser session">Session: $0.00</span>
+          <span class="meta-right">
+            <span class="cost-meter" id="cost-meter" title="Live GolfKit API spend this browser session">$0.00 spent</span>
+            <button type="button" class="link-btn" id="load-sample">Sample course</button>
+          </span>
         </div>
         <div class="error-banner" id="error-banner" hidden role="alert"></div>
-        <ul class="search-results" id="search-results" hidden aria-label="Course search results"></ul>
+        <div class="finder-panel" id="search-results" hidden></div>
+        <p class="sr-only" id="sr-status" aria-live="polite"></p>
       </section>
 
-      <section class="course-header" id="course-header" aria-live="polite"></section>
+      <section class="course-header" id="course-header"></section>
 
       <section class="tee-strip" id="tee-strip" hidden aria-label="Tee sets"></section>
 
@@ -75,8 +85,9 @@
           <button type="button" data-filter="back" aria-pressed="false">Back 9</button>
           <button type="button" data-filter="danger" aria-pressed="false">Trouble</button>
         </div>
-        <div class="enrich-actions" id="enrich-actions" hidden></div>
       </section>
+
+      <section class="enrich-actions" id="enrich-actions" hidden aria-label="Load more hole data"></section>
 
       <section class="holes-grid" id="holes-grid" aria-label="Hole-by-hole gameplan"></section>
 
@@ -93,9 +104,9 @@
       <div class="dialog-head">
         <div>
           <h2 id="bag-dialog-title">Player Bag</h2>
-          <p class="hint">Import a Stock Yardage v1 JSON export or edit carry distances directly. Saved locally on this device.</p>
+          <p class="hint">Import a Stock Yardage v1 export or edit carries directly. Saved on this device only.</p>
         </div>
-        <button type="button" class="btn-ghost" id="close-bag" aria-label="Close bag editor">Done</button>
+        <button type="button" class="btn-primary" id="close-bag">Done</button>
       </div>
 
       <div class="import-row">
@@ -111,7 +122,7 @@
       <div class="club-editor" id="club-editor"></div>
       <form class="add-club-row" id="add-club-form">
         <input type="text" id="new-club-label" placeholder="Club name (e.g. 52° Wedge)" required />
-        <input type="number" id="new-club-carry" placeholder="Carry yds" min="25" max="360" required />
+        <input type="number" id="new-club-carry" placeholder="Carry" min="25" max="360" inputmode="numeric" required />
         <button type="submit" class="btn-ghost">Add club</button>
       </form>
     </dialog>

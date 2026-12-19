@@ -84,7 +84,7 @@ function formatHazardAlert(h: HoleHazard, shotCarry: number): string {
     return `${label}${side} at ${h.reachYards}–${h.carryYards} yds (need ${h.carryYards + 5} to clear)`;
   }
   if (h.reachYards <= shotCarry + 12 && h.carryYards <= shotCarry) {
-    return `${label}${side} (${h.reachYards}–${h.carryYards} yds) — stock carry clears by ${shotCarry - h.carryYards} yds`;
+    return `${label}${side} (${h.reachYards}–${h.carryYards} yds): stock carry clears by ${shotCarry - h.carryYards} yds`;
   }
   return `${label}${side} at ${h.reachYards}–${h.carryYards} yds`;
 }

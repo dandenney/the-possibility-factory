@@ -161,7 +161,7 @@ export function buildSampleCourse(teeName = "White", handicapIndex: number | nul
     recommendedTee: {
       tee: tee.name,
       gender: tee.gender,
-      reason: "Synthetic preview course — search any real course above when GolfKit is connected.",
+      reason: "Synthetic preview course. Search a real course above once GolfKit is connected.",
     },
     holes,
     termsNote: "Synthetic sample data (0 API calls). Live courses fetch real-time from GolfKit with no storage.",

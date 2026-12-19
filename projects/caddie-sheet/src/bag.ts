@@ -32,7 +32,7 @@ export function defaultBags(): PlayerBag[] {
       name: "Misty",
       gender: "F",
       handicapIndex: null,
-      sourceNote: "Starter estimate (no Stock Yardage shots logged yet — edit or import)",
+      sourceNote: "Starter estimate (no Stock Yardage shots logged yet; edit or import)",
       clubs: [
         { id: "driver", label: "Driver", short: "Dr", carry: 165, teeCarry: 165, offTee: true },
         { id: "5w", label: "5 Wood", short: "5W", carry: 140, teeCarry: 145, offTee: true },
