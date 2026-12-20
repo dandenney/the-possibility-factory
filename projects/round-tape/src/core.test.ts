@@ -1,4 +1,4 @@
-import { blankRound, editShot, newShot, resizeRound } from "./journal.ts";
+import { appendShot, blankRound, editShot, newShot, resizeRound, setAllPars } from "./journal.ts";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -31,6 +31,28 @@ describe("parseShotNote", () => {
       club: "9i",
       miss: "pure",
       yardage: 118,
+    });
+  });
+
+  it("handles real iOS dictation quirks without false positives", () => {
+    expect(parseShotNote("Sandwich popped it just over the water, shy of the green")).toEqual({
+      club: "sw",
+    });
+    expect(parseShotNote("Try my I ate iron and topped it")).toEqual({
+      club: "8i",
+      miss: "thin",
+    });
+    expect(parseShotNote("Another big slice with the six off the tea")).toEqual({
+      club: "6i",
+      miss: "slice",
+    });
+    expect(parseShotNote("Sandwich I pulled it way left outside the green")).toEqual({
+      club: "sw",
+      miss: "pull",
+    });
+    expect(parseShotNote("Drained the four or five footer for par")).toEqual({});
+    expect(parseShotNote("Flubbed my first chip shot")).toEqual({
+      miss: "fat",
     });
   });
 
@@ -190,6 +212,22 @@ describe("on-course journal", () => {
     expect(newShot(round, 12, "Lob wedge").shotOnHole).toBe(3);
     expect(newShot(round, 13, "Driver").shotOnHole).toBe(1);
     expect(() => resizeRound(round, 9)).toThrow("back nine");
+  });
+
+  it("refreshes a stale empty round date on the first shot and supports Par 3 setup", () => {
+    const stale = blankRound(new Date("2026-12-13T18:00:00Z"));
+    expect(stale.date).toBe("2026-12-13");
+    const first = newShot(stale, 1, "Seven iron, pure");
+    const started = appendShot(stale, first, new Date("2026-12-19T18:00:00Z"));
+    expect(started.date).toBe("2026-12-19");
+
+    const second = newShot(started, 2, "Sandwich");
+    const later = appendShot(started, second, new Date("2026-12-20T18:00:00Z"));
+    expect(later.date).toBe("2026-12-19");
+
+    const par3 = setAllPars(started, 3);
+    expect(par3.pars).toEqual(Array(9).fill(3));
+    expect(resizeRound(par3, 18).pars).toEqual(Array(18).fill(3));
   });
 });
 

@@ -18,7 +18,7 @@ import {
 } from "./types.ts";
 import { buildWrapUp } from "./wrapup.ts";
 import { createZip, type ZipEntry } from "./zip.ts";
-import { blankRound, editShot, newShot, nextShotNumber, resizeRound } from "./journal.ts";
+import { appendShot, blankRound, editShot, newShot, nextShotNumber, resizeRound, setAllPars } from "./journal.ts";
 import { icon } from "./icons.ts";
 
 const app = document.querySelector<HTMLElement>("#app")!;
@@ -315,13 +315,26 @@ function choices(values: (number | string)[], selected: number | string | null) 
 }
 
 function settings() {
+  const uniformPar = round.pars.every((p) => p === round.pars[0]) ? round.pars[0] : null;
+  const totalPar = round.pars.reduce((sum, p) => sum + p, 0);
+  const parOptions = [
+    ...(uniformPar !== 3 && uniformPar !== 4
+      ? [`<option value="keep" selected>Mixed (Par ${totalPar})</option>`]
+      : []),
+    `<option value="3" ${uniformPar === 3 ? "selected" : ""}>All Par 3</option>`,
+    `<option value="4" ${uniformPar === 4 ? "selected" : ""}>All Par 4</option>`,
+  ].join("");
   showSheet(
     "Round settings",
     `<form id="settings">
     <label>Course<input name="course" value="${esc(round.course)}" placeholder="Course name" maxlength="90"></label>
     <div class="split">
+      <label>Date<input type="date" name="date" value="${esc(round.date)}"></label>
       <label>Tees<input name="tees" value="${esc(round.tees)}" placeholder="Optional" maxlength="40"></label>
+    </div>
+    <div class="split">
       <label>Holes<select name="holes">${choices([9, 18], round.holesPlayed)}</select></label>
+      <label>Course par<select name="defaultPar">${parOptions}</select></label>
     </div>
     <label class="toggle">${icon("pin")} Tag shots with GPS<input type="checkbox" name="gps" ${gpsOn() ? "checked" : ""}></label>
     <button class="primary">Save settings</button>
@@ -462,7 +475,7 @@ async function capture(text: string, file?: File) {
     shot.mediaType = file.type || "video/mp4";
   }
   const location = gpsOn() ? getOptionalGps() : undefined;
-  await commit({ ...round, shots: [...round.shots, shot] }, file ? { id: shot.id, file } : undefined);
+  await commit(appendShot(round, shot), file ? { id: shot.id, file } : undefined);
   if (!file) localStorage.removeItem(draftKey());
   render();
   const confirmation = app.querySelector(".last");
@@ -498,8 +511,24 @@ async function submit(form: HTMLFormElement) {
     );
     await commit({ ...round, shots: round.shots.map((s) => (s === shot ? edited : s)) });
   } else if (form.id === "settings") {
-    const next = resizeRound(round, value("holes") === "18" ? 18 : 9);
-    await commit({ ...next, course: value("course"), tees: value("tees") });
+    let next = resizeRound(round, value("holes") === "18" ? 18 : 9);
+    const defaultPar = value("defaultPar");
+    const uniformPar = round.pars.every((p) => p === round.pars[0]) ? round.pars[0] : null;
+    if ((defaultPar === "3" || defaultPar === "4") && Number(defaultPar) !== uniformPar) {
+      next = setAllPars(next, Number(defaultPar) as 3 | 4);
+      if (next.scorecard) {
+        next = {
+          ...next,
+          scorecard: {
+            ...next.scorecard,
+            holes: next.scorecard.holes.map((h) => ({ ...h, par: Number(defaultPar) })),
+          },
+        };
+      }
+    }
+    const rawDate = value("date");
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : next.date;
+    await commit({ ...next, date, course: value("course"), tees: value("tees") });
     localStorage.setItem("round-tape:gps", data.has("gps") ? "on" : "off");
     hole = Math.min(hole, round.holesPlayed);
     localStorage.setItem(holeKey(), String(hole));

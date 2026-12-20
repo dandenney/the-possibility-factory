@@ -1,12 +1,16 @@
 import { parseShotNote } from "./parse.ts";
 import type { ClubId, MissTag, RoundRecord, ShotRecord } from "./types.ts";
 
-export function blankRound(now = new Date()): RoundRecord {
+export function localDateString(now = new Date()): string {
   const localDate = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+  return localDate.toISOString().slice(0, 10);
+}
+
+export function blankRound(now = new Date()): RoundRecord {
   return {
     schema: "round-tape/v1",
     id: crypto.randomUUID(),
-    date: localDate.toISOString().slice(0, 10),
+    date: localDateString(now),
     course: "",
     tees: "",
     holesPlayed: 9,
@@ -16,6 +20,22 @@ export function blankRound(now = new Date()): RoundRecord {
     createdAt: now.toISOString(),
     updatedAt: now.toISOString(),
     shots: [],
+  };
+}
+
+export function appendShot(round: RoundRecord, shot: ShotRecord, now = new Date()): RoundRecord {
+  const refreshDate = round.shots.length === 0 && !round.id.startsWith("demo-");
+  return {
+    ...round,
+    date: refreshDate ? localDateString(now) : round.date,
+    shots: [...round.shots, shot],
+  };
+}
+
+export function setAllPars(round: RoundRecord, par: 3 | 4): RoundRecord {
+  return {
+    ...round,
+    pars: Array(round.holesPlayed).fill(par),
   };
 }
 
@@ -53,10 +73,11 @@ export function resizeRound(round: RoundRecord, count: 9 | 18): RoundRecord {
   if (count === 9 && (round.shots.some((s) => s.hole > 9) || round.scores.slice(9).some((s) => s != null))) {
     throw new Error("Keep 18 holes to preserve your back nine.");
   }
+  const fillPar = round.pars.length > 0 && round.pars.every((p) => p === round.pars[0]) ? round.pars[0]! : 4;
   return {
     ...round,
     holesPlayed: count,
-    pars: Array.from({ length: count }, (_, i) => round.pars[i] ?? 4),
+    pars: Array.from({ length: count }, (_, i) => round.pars[i] ?? fillPar),
     scores: Array.from({ length: count }, (_, i) => round.scores[i] ?? null),
   };
 }
