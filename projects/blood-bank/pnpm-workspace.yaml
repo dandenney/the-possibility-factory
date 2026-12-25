@@ -1,0 +1,5 @@
+# Standalone project: this file makes projects/blood-bank its own pnpm root,
+# separate from the factory workspace.
+allowBuilds:
+  esbuild: true
+  sharp: true

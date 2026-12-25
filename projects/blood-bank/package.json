@@ -1,0 +1,28 @@
+{
+  "name": "blood-bank",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Blood Bank — a curated, Git-backed ecosystem directory for projects, demos, and ports built with the Blood programming language.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "typecheck": "astro check",
+    "test": "vitest run",
+    "check": "pnpm typecheck && pnpm test && pnpm build"
+  },
+  "dependencies": {
+    "astro": "^7.3.8"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.10",
+    "@types/node": "^22.19.0",
+    "typescript": "^5.9.3",
+    "vitest": "^5.0.5"
+  }
+}

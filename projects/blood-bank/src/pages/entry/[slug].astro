@@ -1,0 +1,150 @@
+---
+import { getCollection, render } from "astro:content";
+import Base from "../../layouts/Base.astro";
+import { formatShortDate, sortEntries } from "../../lib/catalog.ts";
+
+export async function getStaticPaths() {
+  const raw = await getCollection("entries");
+  const ordered = sortEntries(
+    raw.map((item) => ({
+      item,
+      slug: item.id,
+      ...item.data,
+    })),
+    "featured",
+  );
+
+  return ordered.map((entry, idx) => ({
+    params: { slug: entry.slug },
+    props: {
+      entry: entry.item,
+      prev: idx > 0 ? ordered[idx - 1] : null,
+      next: idx < ordered.length - 1 ? ordered[idx + 1] : null,
+    },
+  }));
+}
+
+const { entry, prev, next } = Astro.props;
+const { data } = entry;
+const { Content } = await render(entry);
+
+const statusClass =
+  data.status === "Active"
+    ? "status-dot--active"
+    : data.status === "Demo"
+      ? "status-dot--demo"
+      : "status-dot--experimental";
+---
+
+<Base
+  title={`${data.title} (${data.specimen}) — Blood Bank`}
+  description={`${data.summary} Demonstrates: ${data.demonstrates}`}
+  canonicalPath={`/entry/${entry.id}/`}
+>
+  <article class="wrap detail-shell">
+    <a class="back-link" href="/">← Back to Blood Bank</a>
+
+    <header class="detail-header">
+      <div class="detail-kicker">
+        <span class="specimen-id">{data.specimen}</span>
+        <span class="chip">{data.category}</span>
+        <span class="status-line">
+          <span class={`status-dot ${statusClass}`} aria-hidden="true" />
+          <span>{data.status}</span>
+        </span>
+        {data.featured && <span class="featured-flag">Featured</span>}
+      </div>
+
+      <h1 class="detail-title">{data.title}</h1>
+      <p class="detail-summary">{data.summary}</p>
+
+      <div class="detail-actions">
+        <a class="btn btn--primary" href={data.repo} target="_blank" rel="noopener noreferrer">
+          View Repository ↗
+        </a>
+        {data.demo && (
+          <a class="btn" href={data.demo} target="_blank" rel="noopener noreferrer">
+            Open Live Demo ↗
+          </a>
+        )}
+        {data.xPost && (
+          <a class="btn" href={data.xPost} target="_blank" rel="noopener noreferrer">
+            Original X Post ↗
+          </a>
+        )}
+      </div>
+    </header>
+
+    <section class="detail-demonstrates" aria-labelledby="demo-heading">
+      <p id="demo-heading" class="detail-demonstrates__eyebrow">What it demonstrates about Blood</p>
+      <p class="detail-demonstrates__text">{data.demonstrates}</p>
+    </section>
+
+    <div class="detail-grid">
+      <div class="detail-prose">
+        <Content />
+
+        {data.media && (
+          <figure class="spec-media">
+            <img src={data.media} alt={data.mediaAlt ?? `${data.title} preview`} loading="lazy" />
+          </figure>
+        )}
+      </div>
+
+      <aside class="spec-card" aria-label="Specimen metadata">
+        <h2 class="spec-card__title">Specimen Record</h2>
+        <dl class="spec-dl">
+          <div class="spec-dl__row">
+            <dt>Specimen ID</dt>
+            <dd>{data.specimen}</dd>
+          </div>
+          <div class="spec-dl__row">
+            <dt>Creator</dt>
+            <dd>
+              <a href={data.creatorUrl} target="_blank" rel="noopener noreferrer">
+                {data.creator}
+              </a>
+            </dd>
+          </div>
+          <div class="spec-dl__row">
+            <dt>Category</dt>
+            <dd>{data.category}</dd>
+          </div>
+          <div class="spec-dl__row">
+            <dt>Status</dt>
+            <dd>{data.status}</dd>
+          </div>
+          {data.bloodVersion && (
+            <div class="spec-dl__row">
+              <dt>Blood Version</dt>
+              <dd>v{data.bloodVersion}</dd>
+            </div>
+          )}
+          {data.metric && (
+            <div class="spec-dl__row">
+              <dt>Key Figure</dt>
+              <dd>{data.metric}</dd>
+            </div>
+          )}
+          <div class="spec-dl__row">
+            <dt>Cataloged</dt>
+            <dd>{formatShortDate(data.addedAt)}, {data.addedAt.slice(0, 4)}</dd>
+          </div>
+          <div class="spec-dl__row">
+            <dt>Tags</dt>
+            <dd>{data.tags.map((t) => `#${t}`).join(" ")}</dd>
+          </div>
+        </dl>
+      </aside>
+    </div>
+
+    <nav class="detail-pager" aria-label="Adjacent specimens">
+      <div>
+        {prev && <a href={`/entry/${prev.slug}/`}>← {prev.specimen} {prev.title}</a>}
+      </div>
+      <div>
+        {next && <a href={`/entry/${next.slug}/`}>{next.specimen} {next.title} →</a>}
+      </div>
+    </nav>
+  </article>
+</Base>

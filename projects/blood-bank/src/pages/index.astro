@@ -1,0 +1,426 @@
+---
+import { getCollection } from "astro:content";
+import Base from "../layouts/Base.astro";
+import { CATEGORIES, formatShortDate, sortEntries, type EntrySummary } from "../lib/catalog.ts";
+
+const rawEntries = await getCollection("entries");
+const entries: EntrySummary[] = sortEntries(
+  rawEntries.map((item) => ({
+    slug: item.id,
+    ...item.data,
+  })),
+  "featured",
+);
+
+const featuredCount = entries.filter((e) => e.featured).length;
+const categoryCounts = new Map<string, number>();
+for (const cat of CATEGORIES) {
+  categoryCounts.set(cat, entries.filter((e) => e.category === cat).length);
+}
+
+const templateSnippet = `---
+title: "Project Name"
+specimen: "BB-013"
+creator: "@handle"
+creatorUrl: "https://github.com/handle"
+repo: "https://github.com/handle/project"
+demo: "https://example.com"
+xPost: "https://x.com/handle/status/..."
+category: "Ports & CLIs"
+status: "Active"
+featured: false
+addedAt: "2026-12-26"
+bloodVersion: "0.0.23"
+metric: "320 KB binary"
+summary: "One crisp sentence describing what the project is."
+demonstrates: "Concrete proof of what this demonstrates about Blood (wasm32, typed effects, pkg/ui, binary size, etc.)."
+tags:
+  - "cli"
+  - "zero-unsafe"
+---
+
+Optional longer notes on architecture, benchmarks, or build requirements.`;
+---
+
+<Base
+  title="Blood Bank — Curated Blood Language Ecosystem Directory"
+  description="A Git-backed directory of projects, demos, simulations, and ports built with the Blood programming language—ranked by featured, newest, or category, with what each one demonstrates about Blood."
+>
+  <section class="masthead">
+    <div class="wrap">
+      <div class="masthead__top">
+        <div>
+          <p class="masthead__eyebrow">Blood Language Directory · Git-Backed · Human-Reviewed</p>
+          <h1 class="masthead__title">Blood Bank</h1>
+          <p class="masthead__lead">
+            Curated specimens built with the Blood programming language—ranked by featured, newest, or category, never installs. Every entry calls out what it actually demonstrates about Blood.
+          </p>
+        </div>
+      </div>
+
+      <div class="ledger-stats" aria-label="Directory statistics">
+        <div class="stat">
+          <span class="stat__num">{entries.length}</span>
+          <span class="stat__label">verified specimens</span>
+        </div>
+        <div class="stat">
+          <span class="stat__num">{featuredCount}</span>
+          <span class="stat__label">featured</span>
+        </div>
+        <div class="stat">
+          <span class="stat__num">{CATEGORIES.length}</span>
+          <span class="stat__label">categories</span>
+        </div>
+        <div class="stat">
+          <span class="stat__num">v0.0.23</span>
+          <span class="stat__label">latest Blood release</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="directory" aria-label="Project directory">
+    <div class="controls">
+      <div class="wrap">
+        <div class="controls__row">
+          <div class="sort-tabs" role="group" aria-label="Rank entries by">
+            <button type="button" class="sort-tab" data-sort="featured" aria-pressed="true">
+              Featured
+            </button>
+            <button type="button" class="sort-tab" data-sort="newest" aria-pressed="false">
+              Newest
+            </button>
+            <button type="button" class="sort-tab" data-sort="category" aria-pressed="false">
+              By Category
+            </button>
+          </div>
+
+          <div class="search-wrap">
+            <input
+              id="ledger-search"
+              class="search-input"
+              type="search"
+              placeholder="Filter by project, creator, or Blood feature..."
+              aria-label="Filter Blood Bank entries"
+              autocomplete="off"
+            />
+            <kbd class="search-kbd" aria-hidden="true">/</kbd>
+          </div>
+        </div>
+
+        <div class="categories" role="group" aria-label="Filter by category">
+          <button type="button" class="cat-btn" data-category="All" aria-pressed="true">
+            <span>All</span>
+            <span class="cat-btn__count">{entries.length}</span>
+          </button>
+          {
+            CATEGORIES.map((cat) => (
+              <button type="button" class="cat-btn" data-category={cat} aria-pressed="false">
+                <span>{cat}</span>
+                <span class="cat-btn__count">{categoryCounts.get(cat) ?? 0}</span>
+              </button>
+            ))
+          }
+        </div>
+      </div>
+    </div>
+
+    <div class="wrap">
+      <div class="ledger-meta">
+        <span id="ledger-status">Showing {entries.length} of {entries.length} specimens · ranked by featured</span>
+        <button id="ledger-reset" class="ledger-meta__reset" type="button" hidden>Reset filters</button>
+      </div>
+
+      <div id="ledger-mount">
+        <ol class="ledger-list" id="ledger-list">
+          {
+            entries.map((entry) => {
+              const statusClass =
+                entry.status === "Active"
+                  ? "status-dot--active"
+                  : entry.status === "Demo"
+                    ? "status-dot--demo"
+                    : "status-dot--experimental";
+              const searchBlob = [
+                entry.title,
+                entry.specimen,
+                entry.creator,
+                entry.category,
+                entry.status,
+                entry.summary,
+                entry.demonstrates,
+                entry.metric ?? "",
+                entry.bloodVersion ?? "",
+                ...entry.tags,
+              ]
+                .join(" ")
+                .toLowerCase();
+
+              return (
+                <li
+                  class="specimen-row"
+                  data-slug={entry.slug}
+                  data-specimen={entry.specimen}
+                  data-title={entry.title}
+                  data-category={entry.category}
+                  data-featured={entry.featured ? "1" : "0"}
+                  data-added={entry.addedAt}
+                  data-search={searchBlob}
+                >
+                  <div class="specimen-row__rail">
+                    <span class="specimen-id">{entry.specimen}</span>
+                    <span class="status-line">
+                      <span class={`status-dot ${statusClass}`} aria-hidden="true" />
+                      <span>{entry.status}</span>
+                    </span>
+                    {entry.featured && <span class="featured-flag">Featured</span>}
+                  </div>
+
+                  <div class="specimen-row__main">
+                    <div class="specimen-head">
+                      <h2 class="specimen-title">
+                        <a href={`/entry/${entry.slug}/`}>{entry.title}</a>
+                      </h2>
+                      <span class="specimen-creator">
+                        by{" "}
+                        <a href={entry.creatorUrl} target="_blank" rel="noopener noreferrer">
+                          {entry.creator}
+                        </a>
+                      </span>
+                      <div class="specimen-chips">
+                        <span class="chip">{entry.category}</span>
+                        {entry.metric && <span class="chip">{entry.metric}</span>}
+                        {entry.bloodVersion && <span class="chip">v{entry.bloodVersion}</span>}
+                      </div>
+                    </div>
+
+                    <p class="specimen-summary">{entry.summary}</p>
+
+                    <p class="demonstrates">
+                      <span class="demonstrates__label">Demonstrates</span>
+                      {entry.demonstrates}
+                    </p>
+
+                    <div class="specimen-tags">
+                      <span>Added {formatShortDate(entry.addedAt)}</span>
+                      {entry.tags.map((tag) => (
+                        <span>#{tag}</span>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div class="specimen-row__actions">
+                    <a class="action-link action-link--primary" href={`/entry/${entry.slug}/`}>
+                      Specimen →
+                    </a>
+                    <a class="action-link" href={entry.repo} target="_blank" rel="noopener noreferrer">
+                      Repo ↗
+                    </a>
+                    {entry.demo && (
+                      <a class="action-link" href={entry.demo} target="_blank" rel="noopener noreferrer">
+                        Live Demo ↗
+                      </a>
+                    )}
+                    {entry.xPost && (
+                      <a class="action-link" href={entry.xPost} target="_blank" rel="noopener noreferrer">
+                        X Post ↗
+                      </a>
+                    )}
+                  </div>
+                </li>
+              );
+            })
+          }
+        </ol>
+      </div>
+
+      <div id="ledger-empty" class="empty-state" hidden>
+        <p>No specimens match that filter.</p>
+        <button id="empty-reset" class="ledger-meta__reset" type="button">Clear search and filters</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="add-specimen" class="scout-band" aria-labelledby="add-specimen-heading">
+    <div class="wrap scout-band__grid">
+      <div>
+        <p class="masthead__eyebrow">Git-Backed · Human-Reviewed</p>
+        <h2 id="add-specimen-heading" class="scout-band__title">Add a specimen or plug in a daily scout</h2>
+        <p class="scout-band__copy">
+          Every entry in Blood Bank is a plain Markdown file in <code>src/content/entries/</code> validated by Astro Content Collections and Vitest. No database, no install-count gaming, and no auto-publishing without human review.
+        </p>
+        <p class="scout-band__copy">
+          Automated scouts can fetch <a href="/entries.json"><code>/entries.json</code></a> to deduplicate repositories before opening a PR with a new candidate file.
+        </p>
+      </div>
+
+      <div class="template-box">
+        <div class="template-box__bar">
+          <span>src/content/entries/&lt;slug&gt;.md</span>
+          <button id="copy-template" class="copy-btn" type="button">Copy template</button>
+        </div>
+        <pre id="template-code"><code>{templateSnippet}</code></pre>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<script define:vars={{ categoryOrder: CATEGORIES }}>
+  const mount = document.getElementById("ledger-mount");
+  const initialList = document.getElementById("ledger-list");
+  const statusEl = document.getElementById("ledger-status");
+  const resetBtn = document.getElementById("ledger-reset");
+  const emptyEl = document.getElementById("ledger-empty");
+  const emptyResetBtn = document.getElementById("empty-reset");
+  const searchInput = document.getElementById("ledger-search");
+  const sortButtons = Array.from(document.querySelectorAll(".sort-tab"));
+  const catButtons = Array.from(document.querySelectorAll(".cat-btn"));
+  const copyBtn = document.getElementById("copy-template");
+  const templateCode = document.getElementById("template-code");
+
+  const allRows = initialList ? Array.from(initialList.querySelectorAll("li.specimen-row")) : [];
+
+  let currentSort = "featured";
+  let currentCategory = "All";
+  let currentQuery = "";
+
+  function compareRows(a, b, mode) {
+    const featA = a.dataset.featured === "1" ? 1 : 0;
+    const featB = b.dataset.featured === "1" ? 1 : 0;
+    const dateA = a.dataset.added || "";
+    const dateB = b.dataset.added || "";
+    const specA = a.dataset.specimen || "";
+    const specB = b.dataset.specimen || "";
+    const titleA = a.dataset.title || "";
+    const titleB = b.dataset.title || "";
+
+    if (mode === "featured") {
+      if (featA !== featB) return featB - featA;
+      if (dateA !== dateB) return dateB.localeCompare(dateA);
+      return specA.localeCompare(specB);
+    }
+    if (mode === "newest") {
+      if (dateA !== dateB) return dateB.localeCompare(dateA);
+      return specB.localeCompare(specA);
+    }
+    const catA = categoryOrder.indexOf(a.dataset.category || "");
+    const catB = categoryOrder.indexOf(b.dataset.category || "");
+    if (catA !== catB) return catA - catB;
+    if (featA !== featB) return featB - featA;
+    return titleA.localeCompare(titleB);
+  }
+
+  function render() {
+    if (!mount) return;
+    const q = currentQuery.trim().toLowerCase();
+    const visible = allRows.filter((row) => {
+      const catOk = currentCategory === "All" || row.dataset.category === currentCategory;
+      const queryOk = !q || (row.dataset.search || "").includes(q);
+      return catOk && queryOk;
+    });
+
+    visible.sort((a, b) => compareRows(a, b, currentSort));
+
+    mount.innerHTML = "";
+
+    if (visible.length === 0) {
+      if (emptyEl) emptyEl.hidden = false;
+    } else {
+      if (emptyEl) emptyEl.hidden = true;
+      if (currentSort === "category") {
+        for (const cat of categoryOrder) {
+          const bucket = visible.filter((row) => row.dataset.category === cat);
+          if (bucket.length === 0) continue;
+          const heading = document.createElement("h3");
+          heading.className = "cat-group-heading";
+          heading.innerHTML = `<span class="cat-group-heading__title">${cat}</span><span class="cat-group-heading__count">${bucket.length} ${bucket.length === 1 ? "specimen" : "specimens"}</span>`;
+          mount.appendChild(heading);
+
+          const ol = document.createElement("ol");
+          ol.className = "ledger-list";
+          for (const row of bucket) ol.appendChild(row);
+          mount.appendChild(ol);
+        }
+      } else {
+        const ol = document.createElement("ol");
+        ol.className = "ledger-list";
+        for (const row of visible) ol.appendChild(row);
+        mount.appendChild(ol);
+      }
+    }
+
+    const modeLabel =
+      currentSort === "featured"
+        ? "ranked by featured"
+        : currentSort === "newest"
+          ? "ranked by newest"
+          : "grouped by category";
+
+    if (statusEl) {
+      statusEl.textContent = `Showing ${visible.length} of ${allRows.length} specimens · ${modeLabel}`;
+    }
+
+    const isFiltered = currentCategory !== "All" || q.length > 0;
+    if (resetBtn) resetBtn.hidden = !isFiltered;
+  }
+
+  for (const btn of sortButtons) {
+    btn.addEventListener("click", () => {
+      currentSort = btn.dataset.sort || "featured";
+      for (const b of sortButtons) b.setAttribute("aria-pressed", String(b === btn));
+      render();
+    });
+  }
+
+  for (const btn of catButtons) {
+    btn.addEventListener("click", () => {
+      currentCategory = btn.dataset.category || "All";
+      for (const b of catButtons) b.setAttribute("aria-pressed", String(b === btn));
+      render();
+    });
+  }
+
+  if (searchInput) {
+    searchInput.addEventListener("input", () => {
+      currentQuery = searchInput.value;
+      render();
+    });
+  }
+
+  function resetAll() {
+    currentCategory = "All";
+    currentQuery = "";
+    if (searchInput) searchInput.value = "";
+    for (const b of catButtons) b.setAttribute("aria-pressed", String(b.dataset.category === "All"));
+    render();
+  }
+
+  if (resetBtn) resetBtn.addEventListener("click", resetAll);
+  if (emptyResetBtn) emptyResetBtn.addEventListener("click", resetAll);
+
+  window.addEventListener("keydown", (event) => {
+    if (
+      event.key === "/" &&
+      document.activeElement !== searchInput &&
+      !(document.activeElement instanceof HTMLInputElement) &&
+      !(document.activeElement instanceof HTMLTextAreaElement)
+    ) {
+      event.preventDefault();
+      searchInput?.focus();
+    }
+  });
+
+  if (copyBtn && templateCode) {
+    copyBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(templateCode.textContent || "");
+        copyBtn.textContent = "Copied";
+        window.setTimeout(() => {
+          copyBtn.textContent = "Copy template";
+        }, 1600);
+      } catch {
+        copyBtn.textContent = "Copy failed";
+      }
+    });
+  }
+</script>
