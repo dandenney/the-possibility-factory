@@ -1,8 +1,19 @@
-# Blood Bank — Spec
+# Blood Bank: Curated Ecosystem Directory for the Blood Language
+
+Idea #216 from the factory board (origin: manual, pitched by Dan).
 
 ## Pitch
 
 A curated, Git-backed ecosystem directory for projects, demos, simulations, and ports built with the Blood programming language. Structured like a high-density developer catalog (`skills.sh`-style scannability) but ranked by **featured, newest, and category**—never installs—with every specimen explaining **what it demonstrates about Blood**.
+
+## Why now
+
+Anomaly just open-sourced Blood (v0.0.19 through v0.0.23 in a single week), and builders are shipping native GPU apps, tiny coding agents, WASM simulations, and zero-unsafe ports every day. A human-reviewed, Git-backed specimen ledger gives the early ecosystem a canonical index focused on what each project actually proves about the language.
+
+## Sparked by
+
+- [anomalyco/blood](https://github.com/anomalyco/blood)
+- [Blood v0.0.23 release](https://github.com/anomalyco/blood/releases/tag/v0.0.23)
 
 ## Entry Schema
 
