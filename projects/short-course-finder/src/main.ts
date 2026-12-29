@@ -1,0 +1,310 @@
+import "@fontsource/ibm-plex-mono/400.css";
+import "@fontsource/ibm-plex-mono/600.css";
+import "@fontsource/space-grotesk/400.css";
+import "@fontsource/space-grotesk/500.css";
+import "@fontsource/space-grotesk/600.css";
+import "leaflet/dist/leaflet.css";
+import "./style.css";
+
+import { formatCost, golfNowUrl, googleMapsUrl, isShortCategory, sortCourses } from "./classify.ts";
+import { checkLiveHealth, scanArea } from "./golfkit-client.ts";
+import { CourseMap } from "./map.ts";
+import { buildSampleScan } from "./sample.ts";
+import { loadSaved, saveSaved, toggleSavedStatus, type SavedMap } from "./saved.ts";
+import type { CourseCategory, FoundCourse, ScanResponse } from "./types.ts";
+
+type FilterMode = "short" | "par3" | "executive" | "saved" | "all";
+type SortMode = "category" | "distance" | "yards";
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const form = $<HTMLFormElement>("search-form");
+const placeEl = $<HTMLInputElement>("place");
+const radiusEl = $<HTMLSelectElement>("radius");
+const searchBtn = $<HTMLButtonElement>("search-btn");
+const geoBtn = $<HTMLButtonElement>("geo-btn");
+const demoBtn = $<HTMLButtonElement>("demo-btn");
+const rescanBtn = $<HTMLButtonElement>("search-area-btn");
+const statusEl = $("status");
+const modePill = $("mode-pill");
+const costPill = $("cost-pill");
+const sortEl = $<HTMLSelectElement>("sort");
+const listEl = $<HTMLOListElement>("course-list");
+const filterBtns = [...document.querySelectorAll<HTMLButtonElement>("[data-filter]")];
+const presetBtns = [...document.querySelectorAll<HTMLButtonElement>("[data-preset]")];
+
+let liveConfigured = false;
+let currentScan: ScanResponse | null = null;
+let filterMode: FilterMode = "short";
+let sortMode: SortMode = "category";
+let sessionCostMicros = 0;
+let saved: SavedMap = loadSaved();
+
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const fmt = (n: number) => n.toLocaleString("en-US");
+
+const CATEGORY_LABEL: Record<CourseCategory, string> = {
+  par3: "Par 3",
+  executive: "Executive",
+  "likely-short": "Likely short",
+  regulation: "Regulation",
+  unverified: "Unverified",
+};
+
+const map = new CourseMap(
+  $("map"),
+  (id) => {
+    const card = listEl.querySelector<HTMLElement>(`[data-id="${id}"]`);
+    if (!card && filterMode !== "all") {
+      setFilter("all");
+    }
+    const target = listEl.querySelector<HTMLElement>(`[data-id="${id}"]`);
+    target?.scrollIntoView({ behavior: "smooth", block: "center" });
+    target?.classList.add("flash");
+    setTimeout(() => target?.classList.remove("flash"), 1200);
+  },
+  (moved) => {
+    rescanBtn.hidden = !moved || !liveConfigured;
+  },
+);
+
+function setStatus(text: string, tone: "info" | "error" = "info") {
+  statusEl.textContent = text;
+  statusEl.dataset.tone = tone;
+}
+
+function updateTelemetry() {
+  costPill.textContent = `Session: ${formatCost(sessionCostMicros)}`;
+  if (currentScan?.source === "sample") {
+    modePill.textContent = "Demo Mode (synthetic)";
+    modePill.className = "pill pill-demo";
+  } else if (liveConfigured) {
+    modePill.textContent = "Live GolfKit";
+    modePill.className = "pill pill-live";
+  } else {
+    modePill.textContent = "No API key (Demo only)";
+    modePill.className = "pill";
+  }
+}
+
+function setFilter(mode: FilterMode) {
+  filterMode = mode;
+  for (const btn of filterBtns) {
+    btn.classList.toggle("active", btn.dataset.filter === mode);
+  }
+  renderResults(false);
+}
+
+function visibleCourses(all: FoundCourse[]): FoundCourse[] {
+  const filtered = all.filter((c) => {
+    if (filterMode === "short") return isShortCategory(c.category);
+    if (filterMode === "par3") return c.category === "par3";
+    if (filterMode === "executive") return c.category === "executive";
+    if (filterMode === "saved") return Boolean(saved[c.id]);
+    return true;
+  });
+  return sortCourses(filtered, sortMode);
+}
+
+function renderCounts(all: FoundCourse[]) {
+  $("count-short").textContent = String(all.filter((c) => isShortCategory(c.category)).length);
+  $("count-par3").textContent = String(all.filter((c) => c.category === "par3").length);
+  $("count-exec").textContent = String(all.filter((c) => c.category === "executive").length);
+  $("count-saved").textContent = String(all.filter((c) => Boolean(saved[c.id])).length);
+  $("count-all").textContent = String(all.length);
+}
+
+function renderHoleStrip(c: FoundCourse): string {
+  if (!c.holes.length) return "";
+  const cells = c.holes
+    .map((h) => {
+      const cls = h.par === 3 ? "p3" : h.par === 4 ? "p4" : h.par && h.par >= 5 ? "p5" : "";
+      const title = `Hole ${h.number}: ${h.par ? `Par ${h.par}` : "Par ?"}${h.yards ? `, ${h.yards} yd` : ""}`;
+      return `<span class="hole-cell ${cls}" title="${esc(title)}">${h.par ?? "?"}</span>`;
+    })
+    .join("");
+  return `<div class="hole-strip" aria-label="Hole-by-hole pars">${cells}</div>`;
+}
+
+function renderCard(c: FoundCourse): string {
+  const loc = [c.city, c.state].filter(Boolean).join(", ");
+  const subParts = [loc, `${c.distanceMiles.toFixed(1)} mi`, c.access].filter(Boolean).join(" · ");
+  const entry = saved[c.id];
+
+  const metrics: string[] = [];
+  if (c.holesCount) metrics.push(`<span><strong>${c.holesCount}</strong> holes</span>`);
+  if (c.totalPar) metrics.push(`<span>Par <strong>${c.totalPar}</strong></span>`);
+  if (c.totalYards) metrics.push(`<span><strong>${fmt(c.totalYards)}</strong> yd</span>`);
+  if (c.minYards && c.maxYards) metrics.push(`<span class="muted">Holes ${c.minYards}–${c.maxYards} yd</span>`);
+  if (!metrics.length) {
+    metrics.push(`<span class="muted">Hole data not mapped yet — matched by course name</span>`);
+  }
+
+  return `
+    <li class="card" data-id="${esc(c.id)}">
+      <div class="card-top">
+        <div>
+          <h3 class="card-title">${esc(c.name)}</h3>
+          <p class="card-sub">${esc(subParts)}</p>
+        </div>
+        <div class="badges">
+          <span class="badge badge-${esc(c.category)}">${esc(CATEGORY_LABEL[c.category])}</span>
+        </div>
+      </div>
+      <div class="metrics">${metrics.join("")}</div>
+      ${renderHoleStrip(c)}
+      <div class="card-foot">
+        <div class="save-btns">
+          <button type="button" class="mini-btn ${entry?.status === "want" ? "on-want" : ""}" data-save="want" data-course-id="${esc(c.id)}">
+            ${entry?.status === "want" ? "Want to play ✓" : "Want to play"}
+          </button>
+          <button type="button" class="mini-btn ${entry?.status === "played" ? "on-played" : ""}" data-save="played" data-course-id="${esc(c.id)}">
+            ${entry?.status === "played" ? "Played ✓" : "Played"}
+          </button>
+        </div>
+        <div class="card-links">
+          <button type="button" class="link-btn" data-focus="${esc(c.id)}">Map</button>
+          <a href="${esc(c.grassyUrl)}" target="_blank" rel="noreferrer">Grassy</a>
+          <a href="${esc(golfNowUrl(c))}" target="_blank" rel="noreferrer">GolfNow</a>
+          <a href="${esc(googleMapsUrl(c))}" target="_blank" rel="noreferrer">Directions</a>
+        </div>
+      </div>
+    </li>
+  `;
+}
+
+function renderResults(fitMap = true) {
+  if (!currentScan) return;
+  renderCounts(currentScan.courses);
+  const shown = visibleCourses(currentScan.courses);
+  map.render(currentScan.center, shown, fitMap);
+
+  if (!shown.length) {
+    listEl.innerHTML = `<li class="empty">No courses match this filter in ${esc(currentScan.center.label)}. Try widening the radius or switching to "All scanned".</li>`;
+    return;
+  }
+  listEl.innerHTML = shown.map(renderCard).join("");
+}
+
+async function runLiveScan(params: { query?: string; latitude?: number; longitude?: number; label?: string }) {
+  const radiusMiles = Number(radiusEl.value) || 25;
+  searchBtn.disabled = true;
+  rescanBtn.hidden = true;
+  setStatus(`Scanning courses within ${radiusMiles} mi via GolfKit…`);
+
+  try {
+    const res = await scanArea({ ...params, radiusMiles });
+    currentScan = res;
+    sessionCostMicros += res.costMicros;
+    updateTelemetry();
+
+    const shortCount = res.courses.filter((c) => isShortCategory(c.category)).length;
+    setStatus(
+      `Found ${shortCount} short course${shortCount === 1 ? "" : "s"} near ${res.center.label} (${res.scannedCount} public courses found, ${res.holesCheckedCount} hole-checked · ${formatCost(res.costMicros)}).`,
+    );
+    renderResults(true);
+  } catch (err) {
+    setStatus(err instanceof Error ? err.message : "Live scan failed.", "error");
+  } finally {
+    searchBtn.disabled = false;
+  }
+}
+
+function loadDemo() {
+  currentScan = buildSampleScan();
+  updateTelemetry();
+  setStatus("Showing synthetic Demo Mode courses ($0.00). Enter any city above to run a live GolfKit search.");
+  renderResults(true);
+}
+
+form.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const query = placeEl.value.trim();
+  if (!query) return;
+  if (!liveConfigured) {
+    setStatus("Live GolfKit key is not configured on this server. Showing Demo Mode instead.", "error");
+    loadDemo();
+    return;
+  }
+  void runLiveScan({ query });
+});
+
+demoBtn.addEventListener("click", () => loadDemo());
+
+rescanBtn.addEventListener("click", () => {
+  const c = map.getCenter();
+  void runLiveScan({ latitude: c.latitude, longitude: c.longitude, label: "Map area" });
+});
+
+geoBtn.addEventListener("click", () => {
+  if (!navigator.geolocation) {
+    setStatus("Geolocation is not supported by this browser.", "error");
+    return;
+  }
+  setStatus("Getting your location…");
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      const { latitude, longitude } = pos.coords;
+      placeEl.value = `${latitude.toFixed(3)}, ${longitude.toFixed(3)}`;
+      void runLiveScan({ latitude, longitude, label: "Your location" });
+    },
+    () => setStatus("Location access was denied. Type a city instead.", "error"),
+    { timeout: 10000 },
+  );
+});
+
+for (const btn of filterBtns) {
+  btn.addEventListener("click", () => {
+    setFilter((btn.dataset.filter as FilterMode) || "short");
+  });
+}
+
+for (const btn of presetBtns) {
+  btn.addEventListener("click", () => {
+    const preset = btn.dataset.preset ?? "";
+    placeEl.value = preset;
+    if (liveConfigured) void runLiveScan({ query: preset });
+    else loadDemo();
+  });
+}
+
+sortEl.addEventListener("change", () => {
+  sortMode = (sortEl.value as SortMode) || "category";
+  renderResults(false);
+});
+
+listEl.addEventListener("click", (e) => {
+  const target = e.target as HTMLElement;
+  const saveBtn = target.closest<HTMLButtonElement>("[data-save]");
+  if (saveBtn) {
+    const id = saveBtn.dataset.courseId;
+    const status = saveBtn.dataset.save as "want" | "played";
+    if (id && (status === "want" || status === "played")) {
+      saved = toggleSavedStatus(saved, id, status);
+      saveSaved(saved);
+      renderResults(false);
+    }
+    return;
+  }
+  const focusBtn = target.closest<HTMLButtonElement>("[data-focus]");
+  if (focusBtn && currentScan) {
+    const id = focusBtn.dataset.focus;
+    const course = currentScan.courses.find((c) => c.id === id);
+    if (course) {
+      map.focus(course);
+      $("map").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }
+});
+
+async function init() {
+  const forceDemo = new URLSearchParams(window.location.search).get("demo") === "1";
+  liveConfigured = await checkLiveHealth();
+  updateTelemetry();
+  if (liveConfigured && !forceDemo) {
+    void runLiveScan({ query: placeEl.value.trim() || "Nashville, TN" });
+  } else {
+    loadDemo();
+  }
+}
+
+void init();

@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0f1217" />
+    <meta name="color-scheme" content="dark" />
+    <title>Short Course Finder: Par 3 &amp; Executive Golf Courses</title>
+    <meta
+      name="description"
+      content="Search any city or map area to find Par 3 and Executive golf courses in real time, verified from hole-by-hole par and measured yardages via GolfKit."
+    />
+    <meta property="og:title" content="Short Course Finder" />
+    <meta
+      property="og:description"
+      content="Live Par 3 and Executive golf course finder with hole-by-hole par, yardage ranges, and an interactive map."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://short-course-finder.netlify.app/" />
+    <meta property="og:image" content="https://short-course-finder.netlify.app/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="top-row">
+        <div>
+          <h1>
+            <svg class="mark" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M7 20V4l11 4.5L7 13" />
+              <ellipse cx="12" cy="20.5" rx="7.5" ry="1.6" />
+            </svg>
+            Short Course Finder
+          </h1>
+          <p class="lede">Live Par 3 and Executive golf courses, verified from hole-by-hole par and measured yardages.</p>
+        </div>
+        <div class="telemetry">
+          <span id="mode-pill" class="pill pill-dim">Checking API…</span>
+          <span id="cost-pill" class="pill pill-mono" title="Session GolfKit API spend">Session: $0.00</span>
+        </div>
+      </div>
+    </header>
+
+    <form id="search-form" class="search-bar" autocomplete="off">
+      <div class="field grow">
+        <label for="place">City or area</label>
+        <input id="place" name="place" placeholder="Nashville, TN" value="Nashville, TN" required />
+      </div>
+      <div class="field">
+        <label for="radius">Radius</label>
+        <select id="radius" name="radius">
+          <option value="15">15 mi</option>
+          <option value="25" selected>25 mi</option>
+          <option value="50">50 mi</option>
+          <option value="100">100 mi</option>
+        </select>
+      </div>
+      <div class="search-actions">
+        <button type="submit" id="search-btn" class="btn-primary">Find short courses</button>
+        <button type="button" id="geo-btn" class="btn-ghost" title="Use my current location">Near me</button>
+        <button type="button" id="demo-btn" class="btn-ghost">Demo</button>
+      </div>
+      <div class="presets">
+        <span>Try:</span>
+        <button type="button" class="link-btn" data-preset="Nashville, TN">Nashville, TN</button>
+        <button type="button" class="link-btn" data-preset="St. Petersburg, FL">St. Petersburg, FL</button>
+        <button type="button" class="link-btn" data-preset="Scottsdale, AZ">Scottsdale, AZ</button>
+        <button type="button" class="link-btn" data-preset="Pinehurst, NC">Pinehurst, NC</button>
+      </div>
+    </form>
+
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+
+    <main class="layout">
+      <section class="map-pane" aria-label="Course map">
+        <div class="map-shell">
+          <div id="map" class="map"></div>
+          <button type="button" id="search-area-btn" class="btn-primary map-rescan" hidden>Search this map area</button>
+        </div>
+        <div class="legend" aria-label="Map legend">
+          <span><i class="dot dot-par3"></i> Par 3</span>
+          <span><i class="dot dot-exec"></i> Executive</span>
+          <span><i class="dot dot-likely"></i> Likely short</span>
+          <span><i class="dot dot-reg"></i> Regulation</span>
+        </div>
+      </section>
+
+      <section class="list-pane" aria-labelledby="results-title">
+        <div class="list-head">
+          <h2 id="results-title">Courses</h2>
+          <div class="sort-wrap">
+            <label for="sort">Sort</label>
+            <select id="sort">
+              <option value="category">Short courses first</option>
+              <option value="distance">Closest</option>
+              <option value="yards">Shortest yardage</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="filters" role="group" aria-label="Course filters">
+          <button type="button" class="chip active" data-filter="short">Short courses <span id="count-short">0</span></button>
+          <button type="button" class="chip" data-filter="par3">Par 3 <span id="count-par3">0</span></button>
+          <button type="button" class="chip" data-filter="executive">Executive <span id="count-exec">0</span></button>
+          <button type="button" class="chip" data-filter="saved">Saved <span id="count-saved">0</span></button>
+          <button type="button" class="chip" data-filter="all">All scanned <span id="count-all">0</span></button>
+        </div>
+
+        <ol id="course-list" class="course-list"></ol>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <p>
+        Live course and hole data via <a href="https://golfkit.dev" target="_blank" rel="noreferrer">GolfKit</a> (in-memory only; never stored locally).
+        Only your Want to Play / Played tags are saved in this browser by course ID.
+      </p>
+      <p>
+        Map tiles © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors.
+        Geocoding via <a href="https://nominatim.openstreetmap.org" target="_blank" rel="noreferrer">Nominatim</a>.
+      </p>
+    </footer>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
