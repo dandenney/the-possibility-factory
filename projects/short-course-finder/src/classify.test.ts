@@ -34,6 +34,24 @@ describe("classifyFromHoles", () => {
     expect(stats.totalPar).toBe(30);
   });
 
+  it("classifies a 9-hole par-33 executive course (Percy Warner shape) as executive", () => {
+    const pars = [3, 4, 4, 4, 3, 3, 4, 4, 4]; // par 33 -> avg 3.67
+    const yards = [119, 370, 257, 324, 164, 176, 308, 243, 250];
+    const holes = pars.map((par, i) => ({ number: i + 1, par, yards: yards[i]! }));
+    const stats = classifyFromHoles("Percy Warner GC", holes);
+    expect(stats.category).toBe("executive");
+    expect(stats.totalPar).toBe(33);
+    expect(stats.totalYards).toBe(2211);
+  });
+
+  it("classifies a short 9-hole par-34 as executive, but a long par-34 as regulation", () => {
+    const pars = [4, 4, 4, 4, 4, 4, 4, 3, 3]; // par 34 -> avg 3.78
+    const shortHoles = pars.map((par, i) => ({ number: i + 1, par, yards: 250 }));
+    const longHoles = pars.map((par, i) => ({ number: i + 1, par, yards: 360 }));
+    expect(classifyFromHoles("Short Exec 9", shortHoles).category).toBe("executive");
+    expect(classifyFromHoles("Long Par 34", longHoles).category).toBe("regulation");
+  });
+
   it("classifies a standard par-36 nine as regulation", () => {
     const pars = [4, 5, 3, 4, 4, 3, 5, 4, 4]; // par 36 -> avg 4.0
     const holes = pars.map((par, i) => ({ number: i + 1, par, yards: 350 }));

@@ -38,11 +38,13 @@ export function classifyFromHoles(name: string, holes: HoleSummary[]): HoleStats
   const minYards = knownYards.length > 0 ? Math.min(...knownYards) : null;
   const maxYards = knownYards.length > 0 ? Math.max(...knownYards) : null;
 
+  const avgYards = knownYards.length > 0 && totalYards !== null ? totalYards / knownYards.length : null;
+
   let category: CourseCategory;
   if (knownPars.length >= 3 && avgPar !== null) {
     if (avgPar <= 3.12 || par3Count / knownPars.length >= 0.85) {
       category = "par3";
-    } else if (avgPar < 3.65) {
+    } else if (avgPar <= 3.72 || (avgPar <= 3.8 && avgYards !== null && avgYards <= 285)) {
       category = "executive";
     } else {
       category = "regulation";

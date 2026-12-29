@@ -14,9 +14,9 @@ Dan wants to focus on playing Par 3 and Executive courses for a while. Static Op
 - Combines nearby `public`, `par 3`, and `executive` GolfKit `search_courses` calls, deduplicates courses, drops private-only clubs, and calls `list_holes` on courses with mapped hole geometry.
 - Classifies each course from its hole data:
   - **Par 3**: average par <= 3.12 or >= 85% par-3 holes.
-  - **Executive**: average par > 3.12 and < 3.65.
+  - **Executive**: average par <= 3.72 (e.g. 9-hole par 33 / 18-hole par 67), or average par <= 3.80 with average hole length <= 285 yards (short 9-hole par 34).
   - **Likely Short**: unmapped courses whose name signals Par 3, Executive, Pitch & Putt, Short Course, or Little Course.
-  - **Regulation**: average par >= 3.65 (hidden by default, toggleable).
+  - **Regulation**: everything longer (hidden by default, toggleable).
 - Interactive Leaflet map (dark Ball Flight theme) with color-coded pins, click-to-highlight, and "Search this area" after panning.
 - Course cards showing classification badge, distance, hole count, total par, total yardage, shortest–longest hole range, compact hole-by-hole par strip, and links to Grassy, GolfNow search, and Google Maps.
 - Local personal list (`Want to play` / `Played`) stored strictly by `courseId` in `localStorage` (honoring GolfKit's terms: never persisting GolfKit course data).
