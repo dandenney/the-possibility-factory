@@ -55,6 +55,8 @@
           <option value="25" selected>25 mi</option>
           <option value="50">50 mi</option>
           <option value="100">100 mi</option>
+          <option value="180">180 mi (~3 hr)</option>
+          <option value="240">240 mi (~4 hr)</option>
         </select>
       </div>
       <div class="search-actions">
@@ -90,13 +92,19 @@
       <section class="list-pane" aria-labelledby="results-title">
         <div class="list-head">
           <h2 id="results-title">Courses</h2>
-          <div class="sort-wrap">
-            <label for="sort">Sort</label>
-            <select id="sort">
-              <option value="category">Short courses first</option>
-              <option value="distance">Closest</option>
-              <option value="yards">Shortest yardage</option>
-            </select>
+          <div class="list-controls">
+            <div class="view-toggle" role="group" aria-label="List view">
+              <button type="button" class="view-btn active" data-view="courses">Courses</button>
+              <button type="button" class="view-btn" data-view="areas">By area</button>
+            </div>
+            <div class="sort-wrap">
+              <label for="sort">Sort</label>
+              <select id="sort">
+                <option value="category">Short courses first</option>
+                <option value="distance">Closest</option>
+                <option value="yards">Shortest yardage</option>
+              </select>
+            </div>
           </div>
         </div>
 

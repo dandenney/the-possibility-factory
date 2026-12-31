@@ -43,10 +43,23 @@ export class CourseMap {
     return { latitude: Math.round(c.lat * 1e5) / 1e5, longitude: Math.round(c.lng * 1e5) / 1e5 };
   }
 
-  render(center: SearchCenter, courses: FoundCourse[], fit = true): void {
+  render(center: SearchCenter, courses: FoundCourse[], fit = true, radiusMiles?: number): void {
     this.onPanAway(false);
     this.centerLayer.clearLayers();
     this.markers.clearLayers();
+
+    if (radiusMiles && radiusMiles > 0) {
+      L.circle([center.latitude, center.longitude], {
+        radius: radiusMiles * 1609.34,
+        color: "#b9f24a",
+        weight: 1.25,
+        opacity: 0.32,
+        dashArray: "6 6",
+        fillColor: "#b9f24a",
+        fillOpacity: 0.03,
+        interactive: false,
+      }).addTo(this.centerLayer);
+    }
 
     L.circleMarker([center.latitude, center.longitude], {
       radius: 5,
@@ -105,5 +118,15 @@ export class CourseMap {
 
   focus(c: Pick<FoundCourse, "latitude" | "longitude">): void {
     this.map.setView([c.latitude, c.longitude], Math.max(this.map.getZoom(), 12), { animate: true });
+  }
+
+  fitCourses(courses: Array<Pick<FoundCourse, "latitude" | "longitude">>): void {
+    if (!courses.length) return;
+    if (courses.length === 1) {
+      this.focus(courses[0]!);
+      return;
+    }
+    const pts = courses.map((c): [number, number] => [c.latitude, c.longitude]);
+    this.map.fitBounds(L.latLngBounds(pts).pad(0.25), { maxZoom: 12, animate: true });
   }
 }

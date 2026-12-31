@@ -6,15 +6,25 @@ import "@fontsource/space-grotesk/600.css";
 import "leaflet/dist/leaflet.css";
 import "./style.css";
 
-import { formatCost, golfNowUrl, googleMapsUrl, isShortCategory, sortCourses } from "./classify.ts";
+import {
+  estimateDriveTime,
+  formatCost,
+  golfNowUrl,
+  googleMapsUrl,
+  groupCoursesByArea,
+  isShortCategory,
+  sortCourses,
+  weatherForecastUrl,
+} from "./classify.ts";
 import { checkLiveHealth, scanArea } from "./golfkit-client.ts";
 import { CourseMap } from "./map.ts";
 import { buildSampleScan } from "./sample.ts";
 import { loadSaved, saveSaved, toggleSavedStatus, type SavedMap } from "./saved.ts";
-import type { CourseCategory, FoundCourse, ScanResponse } from "./types.ts";
+import type { AreaCluster, CourseCategory, FoundCourse, ScanResponse } from "./types.ts";
 
 type FilterMode = "short" | "par3" | "executive" | "saved" | "all";
 type SortMode = "category" | "distance" | "yards";
+type ViewMode = "courses" | "areas";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const form = $<HTMLFormElement>("search-form");
@@ -30,12 +40,15 @@ const costPill = $("cost-pill");
 const sortEl = $<HTMLSelectElement>("sort");
 const listEl = $<HTMLOListElement>("course-list");
 const filterBtns = [...document.querySelectorAll<HTMLButtonElement>("[data-filter]")];
+const viewBtns = [...document.querySelectorAll<HTMLButtonElement>("[data-view]")];
 const presetBtns = [...document.querySelectorAll<HTMLButtonElement>("[data-preset]")];
 
 let liveConfigured = false;
 let currentScan: ScanResponse | null = null;
+let currentAreas: AreaCluster[] = [];
 let filterMode: FilterMode = "short";
 let sortMode: SortMode = "category";
+let viewMode: ViewMode = "courses";
 let sessionCostMicros = 0;
 let saved: SavedMap = loadSaved();
 
@@ -92,6 +105,14 @@ function setFilter(mode: FilterMode) {
     btn.classList.toggle("active", btn.dataset.filter === mode);
   }
   renderResults(false);
+}
+
+function setView(mode: ViewMode, rerender = true) {
+  viewMode = mode;
+  for (const btn of viewBtns) {
+    btn.classList.toggle("active", btn.dataset.view === mode);
+  }
+  if (rerender) renderResults(false);
 }
 
 function visibleCourses(all: FoundCourse[]): FoundCourse[] {
@@ -172,34 +193,106 @@ function renderCard(c: FoundCourse): string {
   `;
 }
 
+function renderAreaGroup(area: AreaCluster): string {
+  const breakdown: string[] = [];
+  if (area.par3Count) breakdown.push(`${area.par3Count} Par 3`);
+  if (area.executiveCount) breakdown.push(`${area.executiveCount} Exec`);
+  if (area.likelyShortCount) breakdown.push(`${area.likelyShortCount} Likely`);
+
+  const distLabel =
+    area.maxDistanceMiles - area.minDistanceMiles >= 5
+      ? `${Math.round(area.minDistanceMiles)}–${Math.round(area.maxDistanceMiles)} mi`
+      : `${Math.round(area.minDistanceMiles)} mi`;
+  const subParts = [
+    `${distLabel} · ${estimateDriveTime(area.minDistanceMiles)}`,
+    breakdown.join(" · "),
+    area.otherCities.length ? `incl. ${area.otherCities.slice(0, 3).join(", ")}${area.otherCities.length > 3 ? "…" : ""}` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  const count = area.courses.length;
+  return `
+    <li class="area-group" data-area="${esc(area.key)}">
+      <div class="area-head">
+        <div>
+          <h3 class="area-title">
+            ${esc(area.label)}
+            <span class="area-count ${count >= 2 ? "area-multi" : ""}">${count} ${count === 1 ? "course" : "courses"}</span>
+          </h3>
+          <p class="area-sub">${esc(subParts)}</p>
+        </div>
+        <div class="area-actions">
+          <button type="button" class="link-btn" data-focus-area="${esc(area.key)}">Map</button>
+          <a href="${esc(weatherForecastUrl(area.latitude, area.longitude))}" target="_blank" rel="noreferrer">Weather</a>
+        </div>
+      </div>
+      <ol class="area-courses">
+        ${area.courses.map(renderCard).join("")}
+      </ol>
+    </li>
+  `;
+}
+
 function renderResults(fitMap = true) {
   if (!currentScan) return;
   renderCounts(currentScan.courses);
   const shown = visibleCourses(currentScan.courses);
-  map.render(currentScan.center, shown, fitMap);
+  map.render(currentScan.center, shown, fitMap, currentScan.radiusMiles);
 
   if (!shown.length) {
+    currentAreas = [];
     listEl.innerHTML = `<li class="empty">No courses match this filter in ${esc(currentScan.center.label)}. Try widening the radius or switching to "All scanned".</li>`;
     return;
   }
-  listEl.innerHTML = shown.map(renderCard).join("");
+
+  if (viewMode === "areas") {
+    currentAreas = groupCoursesByArea(shown, 25);
+    listEl.innerHTML = currentAreas.map(renderAreaGroup).join("");
+  } else {
+    currentAreas = [];
+    listEl.innerHTML = shown.map(renderCard).join("");
+  }
 }
 
 async function runLiveScan(params: { query?: string; latitude?: number; longitude?: number; label?: string }) {
   const radiusMiles = Number(radiusEl.value) || 25;
   searchBtn.disabled = true;
   rescanBtn.hidden = true;
-  setStatus(`Scanning courses within ${radiusMiles} mi via GolfKit…`);
+  setStatus(
+    radiusMiles > 120
+      ? `Starting ${radiusMiles} mi regional scan via GolfKit (this runs multiple area queries)…`
+      : `Scanning courses within ${radiusMiles} mi via GolfKit…`,
+  );
 
   try {
-    const res = await scanArea({ ...params, radiusMiles });
+    const res = await scanArea({ ...params, radiusMiles }, (p) => {
+      if (p.phase === "geocode") {
+        setStatus(`Locating ${params.query ?? "search area"}…`);
+      } else if (p.phase === "discover") {
+        setStatus(
+          `Scanning ${radiusMiles} mi region (${p.done}/${p.total} areas · ${formatCost(p.costMicros)})…`,
+        );
+      } else if (p.phase === "holes") {
+        setStatus(
+          `Verifying hole data (${p.done}/${p.total} courses · ${formatCost(p.costMicros)})…`,
+        );
+      }
+    });
     currentScan = res;
     sessionCostMicros += res.costMicros;
     updateTelemetry();
 
-    const shortCount = res.courses.filter((c) => isShortCategory(c.category)).length;
+    if (radiusMiles >= 180) {
+      setView("areas", false);
+    }
+
+    const shortCourses = res.courses.filter((c) => isShortCategory(c.category));
+    const shortCount = shortCourses.length;
+    const areaCount = groupCoursesByArea(shortCourses, 25).length;
+    const areaNote = res.radiusMiles > 100 && shortCount > 0 ? ` across ${areaCount} ${areaCount === 1 ? "area" : "areas"}` : "";
     setStatus(
-      `Found ${shortCount} short course${shortCount === 1 ? "" : "s"} near ${res.center.label} (${res.scannedCount} public courses found, ${res.holesCheckedCount} hole-checked · ${formatCost(res.costMicros)}).`,
+      `Found ${shortCount} short course${shortCount === 1 ? "" : "s"}${areaNote} within ${res.radiusMiles} mi of ${res.center.label} (${res.scannedCount} public courses found, ${res.holesCheckedCount} hole-checked · ${formatCost(res.costMicros)}).`,
     );
     renderResults(true);
   } catch (err) {
@@ -258,6 +351,12 @@ for (const btn of filterBtns) {
   });
 }
 
+for (const btn of viewBtns) {
+  btn.addEventListener("click", () => {
+    setView((btn.dataset.view as ViewMode) || "courses");
+  });
+}
+
 for (const btn of presetBtns) {
   btn.addEventListener("click", () => {
     const preset = btn.dataset.preset ?? "";
@@ -282,6 +381,16 @@ listEl.addEventListener("click", (e) => {
       saved = toggleSavedStatus(saved, id, status);
       saveSaved(saved);
       renderResults(false);
+    }
+    return;
+  }
+  const focusAreaBtn = target.closest<HTMLButtonElement>("[data-focus-area]");
+  if (focusAreaBtn) {
+    const key = focusAreaBtn.dataset.focusArea;
+    const area = currentAreas.find((a) => a.key === key);
+    if (area) {
+      map.fitCourses(area.courses);
+      $("map").scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
     return;
   }

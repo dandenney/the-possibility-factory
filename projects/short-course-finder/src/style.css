@@ -318,6 +318,33 @@ h1 {
   font-size: 1.05rem;
   font-weight: 600;
 }
+.list-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem 0.85rem;
+}
+.view-toggle {
+  display: inline-flex;
+  background: var(--bay);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 2px;
+}
+.view-btn {
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  padding: 0.28rem 0.65rem;
+  font-size: 0.8rem;
+  color: var(--dim);
+  min-height: 28px;
+}
+.view-btn:hover { color: var(--ink); }
+.view-btn.active {
+  background: var(--tracer-faint);
+  color: var(--tracer);
+}
 .sort-wrap {
   display: inline-flex;
   align-items: center;
@@ -376,6 +403,73 @@ h1 {
   color: var(--dim);
   text-align: center;
   font-size: 0.9rem;
+}
+
+.area-group {
+  background: oklch(16% 0.015 250);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 0.8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+.area-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.45rem 0.75rem;
+  padding: 0.1rem 0.2rem;
+}
+.area-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.area-count {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.16rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--dim);
+}
+.area-count.area-multi {
+  background: var(--tracer-faint);
+  border-color: var(--tracer-soft);
+  color: var(--tracer);
+}
+.area-sub {
+  margin-top: 0.2rem;
+  font-size: 0.8rem;
+  color: var(--dim);
+}
+.area-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+  padding-top: 0.1rem;
+}
+.area-actions a:hover,
+.area-actions button:hover {
+  color: var(--tracer);
+}
+.area-courses {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
 }
 
 .card {

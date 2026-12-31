@@ -45,6 +45,29 @@ export interface ScanResponse {
   holesCheckedCount: number;
   costMicros: number;
   source: "golfkit" | "sample";
+  tilesScanned?: number;
+}
+
+export interface ScanTile {
+  latitude: number;
+  longitude: number;
+  radiusKm: number;
+}
+
+export interface AreaCluster {
+  key: string;
+  label: string;
+  primaryCity: string;
+  state: string;
+  otherCities: string[];
+  latitude: number;
+  longitude: number;
+  minDistanceMiles: number;
+  maxDistanceMiles: number;
+  par3Count: number;
+  executiveCount: number;
+  likelyShortCount: number;
+  courses: FoundCourse[];
 }
 
 export type SavedStatus = "want" | "played";

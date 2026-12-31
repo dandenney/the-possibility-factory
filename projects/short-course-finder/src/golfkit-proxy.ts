@@ -11,7 +11,8 @@ import type { FoundCourse, HoleSummary, ScanResponse, SearchCenter } from "./typ
 const GOLFKIT_BASE = "https://api.golfkit.dev/v1/tools";
 const NOMINATIM_URL = "https://nominatim.openstreetmap.org/search";
 const MAX_HOLES_CHECKS = 24;
-const CONCURRENCY = 5;
+const MAX_BATCH_HOLES_CHECKS = 6;
+const CONCURRENCY = 6;
 
 const PRESET_CENTERS: Record<string, SearchCenter> = {
   "nashville, tn": { latitude: 36.1627, longitude: -86.7816, label: "Nashville, TN" },
@@ -160,6 +161,65 @@ async function mapWithConcurrency<T, R>(items: T[], limit: number, fn: (item: T)
   return results;
 }
 
+async function resolveCenter(
+  payload: Record<string, unknown>,
+): Promise<{ center: SearchCenter } | { status: number; error: string }> {
+  const lat = asNum(payload.latitude);
+  const lng = asNum(payload.longitude);
+  if (lat !== null && lng !== null) {
+    return {
+      center: {
+        latitude: lat,
+        longitude: lng,
+        label: asStr(payload.label) || `${lat.toFixed(3)}, ${lng.toFixed(3)}`,
+      },
+    };
+  }
+  const query = asStr(payload.query);
+  if (!query) {
+    return { status: 400, error: "Provide a city/place query or latitude/longitude." };
+  }
+  const center = await geocodePlace(query);
+  if (!center) {
+    return { status: 404, error: `Could not locate "${query}". Try a US city and state like "Nashville, TN".` };
+  }
+  return { center };
+}
+
+async function discoverTile(
+  apiKey: string,
+  latitude: number,
+  longitude: number,
+  radiusKm: number,
+): Promise<{ ok: true; candidates: RawCandidate[]; costMicros: number } | { ok: false; status: number; error: string; costMicros: number }> {
+  const clampedKm = Math.min(200, Math.max(8, Math.round(radiusKm)));
+  const queries = ["public", "par 3", "executive"];
+  const searchRuns = await Promise.all(
+    queries.map((q) =>
+      callGolfKit(apiKey, "search_courses", {
+        query: q,
+        latitude,
+        longitude,
+        radiusKm: clampedKm,
+        limit: 20,
+      }),
+    ),
+  );
+
+  let costMicros = 0;
+  for (const r of searchRuns) costMicros += r.costMicros;
+  const firstErr = searchRuns.find((r) => !r.ok);
+  if (searchRuns.every((r) => !r.ok) && firstErr) {
+    return { ok: false, status: firstErr.status, error: firstErr.error ?? "GolfKit search failed", costMicros };
+  }
+
+  return {
+    ok: true,
+    candidates: searchRuns.flatMap((r) => parseSearchResults(r.data)),
+    costMicros,
+  };
+}
+
 export async function handleFinderRequest(
   payload: Record<string, unknown>,
   apiKey: string | undefined,
@@ -170,8 +230,14 @@ export async function handleFinderRequest(
     return { status: 200, body: { configured: Boolean(apiKey && apiKey.trim().length > 0) } };
   }
 
-  if (action !== "scan") {
-    return { status: 400, body: { error: "Unknown action. Expected 'health' or 'scan'." } };
+  if (action === "geocode") {
+    const resolved = await resolveCenter(payload);
+    if ("error" in resolved) return { status: resolved.status, body: { error: resolved.error } };
+    return { status: 200, body: { center: resolved.center } };
+  }
+
+  if (action !== "scan" && action !== "discover" && action !== "check-holes") {
+    return { status: 400, body: { error: "Unknown action. Expected 'health', 'geocode', 'discover', 'check-holes', or 'scan'." } };
   }
 
   if (!apiKey || !apiKey.trim()) {
@@ -181,51 +247,64 @@ export async function handleFinderRequest(
     };
   }
 
+  if (action === "discover") {
+    const lat = asNum(payload.latitude);
+    const lng = asNum(payload.longitude);
+    const radiusKm = asNum(payload.radiusKm) ?? 200;
+    if (lat === null || lng === null) {
+      return { status: 400, body: { error: "Provide latitude and longitude for discover." } };
+    }
+    const tileRes = await discoverTile(apiKey, lat, lng, radiusKm);
+    if (!tileRes.ok) {
+      return { status: tileRes.status, body: { error: tileRes.error, costMicros: tileRes.costMicros } };
+    }
+    return {
+      status: 200,
+      body: {
+        candidates: tileRes.candidates,
+        costMicros: tileRes.costMicros,
+      },
+    };
+  }
+
+  if (action === "check-holes") {
+    const rawIds = Array.isArray(payload.courseIds) ? payload.courseIds : [];
+    const courseIds = rawIds
+      .map((v) => String(v ?? "").trim())
+      .filter(Boolean)
+      .slice(0, MAX_BATCH_HOLES_CHECKS);
+
+    const holesById: Record<string, HoleSummary[]> = {};
+    let costMicros = 0;
+    const holeRuns = await mapWithConcurrency(courseIds, CONCURRENCY, async (id) => {
+      const res = await callGolfKit(apiKey, "list_holes", { courseId: id });
+      return { id, res };
+    });
+    for (const { id, res } of holeRuns) {
+      costMicros += res.costMicros;
+      if (res.ok) holesById[id] = parseHoles(res.data);
+    }
+    return { status: 200, body: { holesById, costMicros } };
+  }
+
   const rawRadius = asNum(payload.radiusMiles) ?? 25;
   const radiusMiles = Math.min(120, Math.max(5, Math.round(rawRadius)));
   const radiusKm = Math.min(200, Math.max(8, Math.round(radiusMiles * 1.60934)));
 
-  let center: SearchCenter | null = null;
-  const lat = asNum(payload.latitude);
-  const lng = asNum(payload.longitude);
-  if (lat !== null && lng !== null) {
-    center = {
-      latitude: lat,
-      longitude: lng,
-      label: asStr(payload.label) || `${lat.toFixed(3)}, ${lng.toFixed(3)}`,
-    };
-  } else {
-    const query = asStr(payload.query);
-    if (!query) {
-      return { status: 400, body: { error: "Provide a city/place query or latitude/longitude." } };
-    }
-    center = await geocodePlace(query);
-    if (!center) {
-      return { status: 404, body: { error: `Could not locate "${query}". Try a US city and state like "Nashville, TN".` } };
-    }
+  const resolved = await resolveCenter(payload);
+  if ("error" in resolved) {
+    return { status: resolved.status, body: { error: resolved.error } };
   }
+  const { center } = resolved;
 
   let totalCost = 0;
-  const queries = ["public", "par 3", "executive"];
-  const searchRuns = await Promise.all(
-    queries.map((q) =>
-      callGolfKit(apiKey, "search_courses", {
-        query: q,
-        latitude: center.latitude,
-        longitude: center.longitude,
-        radiusKm,
-        limit: 20,
-      }),
-    ),
-  );
-
-  for (const r of searchRuns) totalCost += r.costMicros;
-  const firstErr = searchRuns.find((r) => !r.ok);
-  if (searchRuns.every((r) => !r.ok) && firstErr) {
-    return { status: firstErr.status, body: { error: firstErr.error ?? "GolfKit search failed", costMicros: totalCost } };
+  const tileRes = await discoverTile(apiKey, center.latitude, center.longitude, radiusKm);
+  totalCost += tileRes.costMicros;
+  if (!tileRes.ok) {
+    return { status: tileRes.status, body: { error: tileRes.error, costMicros: totalCost } };
   }
 
-  const rawCandidates = searchRuns.flatMap((r) => parseSearchResults(r.data));
+  const rawCandidates = tileRes.candidates;
   const unique = dedupeCandidates(rawCandidates).map((c) => ({
     ...c,
     distanceMiles: Math.round(haversineMiles(center.latitude, center.longitude, c.latitude, c.longitude) * 10) / 10,
