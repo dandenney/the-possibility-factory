@@ -7,6 +7,7 @@ import "leaflet/dist/leaflet.css";
 import "./style.css";
 
 import {
+  classifyFromHoles,
   estimateDriveTime,
   formatCost,
   golfNowUrl,
@@ -16,7 +17,7 @@ import {
   sortCourses,
   weatherForecastUrl,
 } from "./classify.ts";
-import { checkLiveHealth, scanArea } from "./golfkit-client.ts";
+import { checkCourseHoles, checkLiveHealth, scanArea } from "./golfkit-client.ts";
 import { CourseMap } from "./map.ts";
 import { buildSampleScan } from "./sample.ts";
 import { loadSaved, saveSaved, toggleSavedStatus, type SavedMap } from "./saved.ts";
@@ -156,8 +157,14 @@ function renderCard(c: FoundCourse): string {
   if (c.totalPar) metrics.push(`<span>Par <strong>${c.totalPar}</strong></span>`);
   if (c.totalYards) metrics.push(`<span><strong>${fmt(c.totalYards)}</strong> yd</span>`);
   if (c.minYards && c.maxYards) metrics.push(`<span class="muted">Holes ${c.minYards}–${c.maxYards} yd</span>`);
+  const canCheckHoles =
+    liveConfigured && currentScan?.source === "golfkit" && c.holeGeometryAvailable && c.holes.length === 0;
   if (!metrics.length) {
-    metrics.push(`<span class="muted">Hole data not mapped yet — matched by course name</span>`);
+    metrics.push(
+      canCheckHoles
+        ? `<span class="muted">Hole data not checked yet — verify on demand to save API course quota</span>`
+        : `<span class="muted">Hole data not mapped yet — matched by course name</span>`,
+    );
   }
 
   return `
@@ -175,6 +182,7 @@ function renderCard(c: FoundCourse): string {
       ${renderHoleStrip(c)}
       <div class="card-foot">
         <div class="save-btns">
+          ${canCheckHoles ? `<button type="button" class="mini-btn" data-check-holes="${esc(c.id)}">Check holes</button>` : ""}
           <button type="button" class="mini-btn ${entry?.status === "want" ? "on-want" : ""}" data-save="want" data-course-id="${esc(c.id)}">
             ${entry?.status === "want" ? "Want to play ✓" : "Want to play"}
           </button>
@@ -373,6 +381,35 @@ sortEl.addEventListener("change", () => {
 
 listEl.addEventListener("click", (e) => {
   const target = e.target as HTMLElement;
+  const checkBtn = target.closest<HTMLButtonElement>("[data-check-holes]");
+  if (checkBtn && currentScan) {
+    const id = checkBtn.dataset.checkHoles;
+    const course = id ? currentScan.courses.find((c) => c.id === id) : undefined;
+    if (course) {
+      checkBtn.disabled = true;
+      checkBtn.textContent = "Checking…";
+      void checkCourseHoles(course.id)
+        .then(({ holes, costMicros }) => {
+          sessionCostMicros += costMicros;
+          updateTelemetry();
+          const stats = classifyFromHoles(course.name, holes);
+          Object.assign(course, stats, { holes });
+          if (currentScan) currentScan.holesCheckedCount += 1;
+          setStatus(
+            holes.length
+              ? `Verified ${course.name}: ${CATEGORY_LABEL[course.category]} (${holes.length} holes · ${formatCost(costMicros)}).`
+              : `No mapped hole data returned for ${course.name} (${formatCost(costMicros)}).`,
+          );
+          renderResults(false);
+        })
+        .catch((err) => {
+          checkBtn.disabled = false;
+          checkBtn.textContent = "Check holes";
+          setStatus(err instanceof Error ? err.message : "Could not check holes.", "error");
+        });
+    }
+    return;
+  }
   const saveBtn = target.closest<HTMLButtonElement>("[data-save]");
   if (saveBtn) {
     const id = saveBtn.dataset.courseId;

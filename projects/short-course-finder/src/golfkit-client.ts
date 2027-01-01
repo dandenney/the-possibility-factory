@@ -9,7 +9,7 @@ import {
 } from "./classify.ts";
 import type { FoundCourse, HoleSummary, ScanResponse, SearchCenter } from "./types.ts";
 
-const WIDE_HOLES_BUDGET = 72;
+const WIDE_HOLES_BUDGET = 18;
 const HOLES_BATCH_SIZE = 6;
 const DISCOVER_CONCURRENCY = 3;
 const HOLES_CONCURRENCY = 3;
@@ -55,6 +55,19 @@ export async function checkLiveHealth(): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+export async function checkCourseHoles(
+  courseId: string,
+): Promise<{ holes: HoleSummary[]; costMicros: number }> {
+  const res = await postApi<{ holesById: Record<string, HoleSummary[]>; costMicros: number }>({
+    action: "check-holes",
+    courseIds: [courseId],
+  });
+  return {
+    holes: res.holesById?.[courseId] ?? [],
+    costMicros: res.costMicros || 0,
+  };
 }
 
 export async function scanArea(

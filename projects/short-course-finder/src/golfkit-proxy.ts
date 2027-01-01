@@ -10,7 +10,7 @@ import type { FoundCourse, HoleSummary, ScanResponse, SearchCenter } from "./typ
 
 const GOLFKIT_BASE = "https://api.golfkit.dev/v1/tools";
 const NOMINATIM_URL = "https://nominatim.openstreetmap.org/search";
-const MAX_HOLES_CHECKS = 24;
+const MAX_HOLES_CHECKS = 8;
 const MAX_BATCH_HOLES_CHECKS = 6;
 const CONCURRENCY = 6;
 
